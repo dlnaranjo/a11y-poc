@@ -3,7 +3,7 @@
 ## What exists (the proof of concept)
 
 ```
-scan.json (config) --> A11y.Cli --> A11y.Scanner --> Edge or Chrome (DevTools protocol) + axe-core
+request --> A11y.Api --> A11y.Scanner --> Edge or Chrome (DevTools protocol) + axe-core
                           |              |
                           |              +--> PageScan (raw rules per page)
                           v
@@ -15,8 +15,8 @@ scan.json (config) --> A11y.Cli --> A11y.Scanner --> Edge or Chrome (DevTools pr
 
 - `A11y.Core` has no browser dependency: everything that matters for the business (grouping, estimating, reporting, manual review) is tested without a browser.
 - `A11y.Scanner` is the only part that touches a browser, through a small DevTools protocol client.
-- `A11y.Cli` is a thin shell.
-- `A11y.Api` is a minimal HTTP API over the same Core and Scanner: an API key, strict rules about which addresses may be scanned, and an in-process queue with a worker that runs one scan at a time. Results are files under a data folder and the index of scans is in memory.
+- `A11y.Api` is a minimal HTTP API plus the web interface, over the same Core and Scanner. The interface is plain HTML, CSS and JavaScript embedded in the assembly and served from memory with a strict content security policy; it signs in with the API key and keeps a session cookie.
+- The API has an API key, strict rules about which addresses may be scanned, and an in-process queue with a worker that runs one scan at a time. Results are files under a data folder and the index of scans is in memory.
 
 ```
 client --(X-Api-Key)--> A11y.Api --> ScanQueue --> ScanWorker --> A11y.Scanner (browser) --> A11y.Core --> files
