@@ -4,7 +4,7 @@ A proof of concept for an accessibility audit service: scan pages and flows with
 
 The idea behind it: automatic tools find only part of the accessibility problems, so the product is the combination of a fast automatic scan, an effort estimate, and the manual review with a screen reader that nothing replaces. This repository is a one-month-at-most proof of concept to find out whether that is worth building. See `docs/architecture.md` for what a full service would look like.
 
-Status: working command line tool, 66 automated tests. No API, no web interface, no monitoring yet.
+Status: a working command line tool and a small HTTP API with an in-process queue, 149 automated tests. No web interface, no monitoring and no database yet.
 
 ## What you need
 
@@ -37,6 +37,35 @@ a11y manual-template --config <scan.json> --out <manual-review.json>
 ```
 
 Exit codes: 0 when every page was scanned, 1 when some page could not be, 2 for a usage or configuration error. A failed page never stops the scan of the others.
+
+## The API
+
+```powershell
+$env:A11Y_API_KEY = "<a long random value>"
+dotnet run --project src/A11y.Api
+```
+
+It listens on `http://127.0.0.1:5088` only (loopback). To serve other machines, put it behind a reverse proxy that adds TLS. If `A11Y_API_KEY` is not set, the run uses a temporary key that is printed once; the service never runs open. Every endpoint except `/health` needs the key in the `X-Api-Key` header.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `tags`, `rateCard`, `maxInstancesPerFinding`. Answers 202 with the id; 429 when the queue is full |
+| `GET /api/scans/{id}` | Status (`queued`, `running`, `completed`, `failed`) and, when done, a summary with the estimate |
+| `GET /api/scans/{id}/report` | The HTML report |
+| `GET /api/scans/{id}/findings.csv` | The Azure DevOps import file |
+| `GET /api/scans/{id}/scan.json` | The raw result |
+| `PUT /api/scans/{id}/manual-review` | Adds the manual review (same JSON as the command line) and rebuilds the report and the estimate |
+| `GET /health` | No key needed |
+
+Scans run one at a time, in the order asked. Results are written under `A11Y_DATA_DIR` (default `./data`) and the index of scans lives in memory, so a restart forgets the ids.
+
+Because a service that opens addresses on request is a way to reach machines the client cannot reach, it is deliberately strict:
+
+- Only `http` and `https` to public addresses. Loopback, private, link-local (including the cloud metadata address), shared and reserved ranges are refused, as are addresses with a user name or password. `A11Y_ALLOW_PRIVATE_NETWORKS=true` lifts this on purpose, for tests or your own internal sites.
+- A request cannot choose the browser: the browser, its path, headless mode and the timeouts belong to the operator (`A11Y_BROWSER_CHANNEL`, `A11Y_BROWSER_PATH`).
+- `${NAME}` in a step can only read variables that start with `A11Y_STEP_`, which the operator creates on purpose (for example for a test account). Otherwise a client could type the API key into a page it controls.
+- Limits: 20 pages per scan, 20 steps per page, 1 MB per request, 50 scans waiting, 10 minutes per scan. The key is compared in constant time. The request (which may hold step values) is never written to disk, and errors of a failed scan are generic; the details go to the log.
+- Known limits: the address check covers what was submitted. It does not stop a public page from redirecting to a private address, and a name can change after it was checked (DNS rebinding). Run it in a network where it cannot reach anything sensitive.
 
 ## The config file
 
@@ -104,7 +133,7 @@ merges it: the report gets a manual review section, and the manual findings coun
 dotnet test
 ```
 
-66 tests: the logic (WCAG tag reading, grouping, the estimate worked out by hand, the CSV, the manual review, the config) and end-to-end tests with a real browser against the pages in `samples/`. The browser tests are skipped on a machine with no Edge or Chrome. One of them scans the generated report with the same engine, with WCAG 2.2 AA and the best practice rules, and requires zero failures.
+149 tests: the logic (WCAG tag reading, grouping, the estimate worked out by hand, the CSV, the manual review, the config), the API (keys, refused addresses, limits, the queue, the manual review, what is never written or shown) and end-to-end tests with a real browser against the pages in `samples/`, one of them through the API. The browser tests are skipped on a machine with no Edge or Chrome. One of them scans the generated report with the same engine, with WCAG 2.2 AA and the best practice rules, and requires zero failures.
 
 ## Notes
 

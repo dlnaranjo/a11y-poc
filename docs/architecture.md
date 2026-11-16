@@ -15,12 +15,17 @@ scan.json (config) --> A11y.Cli --> A11y.Scanner --> Edge or Chrome (DevTools pr
 
 - `A11y.Core` has no browser dependency: everything that matters for the business (grouping, estimating, reporting, manual review) is tested without a browser.
 - `A11y.Scanner` is the only part that touches a browser, through a small DevTools protocol client.
-- `A11y.Cli` is a thin shell. An API would call the same Core and Scanner.
+- `A11y.Cli` is a thin shell.
+- `A11y.Api` is a minimal HTTP API over the same Core and Scanner: an API key, strict rules about which addresses may be scanned, and an in-process queue with a worker that runs one scan at a time. Results are files under a data folder and the index of scans is in memory.
+
+```
+client --(X-Api-Key)--> A11y.Api --> ScanQueue --> ScanWorker --> A11y.Scanner (browser) --> A11y.Core --> files
+```
 
 ## What a full service would add
 
-- API (.NET) with tenants, domains, scans, findings, estimates and reports, wrapping the same Core.
-- Workers that run the scanner in containers fed by a queue, with screenshots stored as blobs.
+- A database for tenants, domains, scans and findings (today a restart forgets the scan ids), and users instead of one API key.
+- Workers in separate containers fed by a durable queue, with screenshots stored as blobs, instead of one in-process worker.
 - Findings history per domain, to show regressions between scans.
 - A web application: register a domain, define flows, see results and reports.
 - A manual review module with the screen reader checklist, evidence and recordings stored with the findings.
