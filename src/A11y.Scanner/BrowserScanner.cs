@@ -26,7 +26,12 @@ public static class BrowserScanner
         }
     }
 
-    public static async Task<IReadOnlyList<PageScan>> ScanAsync(ScanConfig config, Action<string>? log = null, CancellationToken cancellationToken = default)
+    /// <param name="envLookup">
+    /// Where ${NAME} in urls and step values is read from. The default is the process environment (fine on your own machine).
+    /// A service that scans on behalf of other people must pass a restricted lookup, or a step could type a server secret into a page.
+    /// </param>
+    public static async Task<IReadOnlyList<PageScan>> ScanAsync(
+        ScanConfig config, Action<string>? log = null, CancellationToken cancellationToken = default, Func<string, string?>? envLookup = null)
     {
         var axeSource = LoadAxe();
         await using var browser = await BrowserProcess.LaunchAsync(config.Browser, cancellationToken);
@@ -42,7 +47,7 @@ public static class BrowserScanner
                 var spec = config.Pages[index];
                 var name = string.IsNullOrWhiteSpace(spec.Name) ? $"Page {index + 1}" : spec.Name;
                 log?.Invoke($"Scanning {name}");
-                results.Add(await ScanPageAsync(cdp, config, spec, name, axeSource, cancellationToken));
+                results.Add(await ScanPageAsync(cdp, config, spec, name, axeSource, envLookup, cancellationToken));
 
                 if (index < config.Pages.Count - 1 && config.DelayMs > 0)
                 {
@@ -73,12 +78,13 @@ public static class BrowserScanner
     }
 
     private static async Task<PageScan> ScanPageAsync(
-        CdpConnection cdp, ScanConfig config, PageSpec spec, string name, string axeSource, CancellationToken cancellationToken)
+        CdpConnection cdp, ScanConfig config, PageSpec spec, string name, string axeSource, Func<string, string?>? envLookup,
+        CancellationToken cancellationToken)
     {
         string url;
         try
         {
-            url = EnvExpander.Expand(spec.Url);
+            url = EnvExpander.Expand(spec.Url, envLookup);
         }
         catch (InvalidOperationException error)
         {
@@ -109,7 +115,7 @@ public static class BrowserScanner
 
             foreach (var step in spec.Steps)
             {
-                await RunStepAsync(cdp, session, step, timeout, cancellationToken);
+                await RunStepAsync(cdp, session, step, timeout, envLookup, cancellationToken);
             }
 
             await SettleAsync(cdp, session, timeout, config.Browser.SettleMs, cancellationToken);
@@ -155,7 +161,8 @@ public static class BrowserScanner
         }
     }
 
-    private static async Task RunStepAsync(CdpConnection cdp, string session, StepSpec step, TimeSpan timeout, CancellationToken cancellationToken)
+    private static async Task RunStepAsync(
+        CdpConnection cdp, string session, StepSpec step, TimeSpan timeout, Func<string, string?>? envLookup, CancellationToken cancellationToken)
     {
         var selector = JsonSerializer.Serialize(step.Selector);
         await WaitForSelectorAsync(cdp, session, selector, step.Selector, timeout, cancellationToken);
@@ -171,7 +178,7 @@ public static class BrowserScanner
                 break;
             case "fill":
                 // The value may name an environment variable, so a password never has to be written in the config file.
-                var value = JsonSerializer.Serialize(EnvExpander.Expand(step.Value ?? ""));
+                var value = JsonSerializer.Serialize(EnvExpander.Expand(step.Value ?? "", envLookup));
                 await EvaluateAsync(cdp, session, $$"""
                     (() => {
                       const el = document.querySelector({{selector}});
@@ -186,7 +193,7 @@ public static class BrowserScanner
                 break;
             case "press":
                 await EvaluateAsync(cdp, session, $"(() => {{ document.querySelector({selector}).focus(); return 'ok'; }})()", cancellationToken);
-                await PressKeyAsync(cdp, session, EnvExpander.Expand(step.Value ?? ""), cancellationToken);
+                await PressKeyAsync(cdp, session, EnvExpander.Expand(step.Value ?? "", envLookup), cancellationToken);
                 break;
         }
 

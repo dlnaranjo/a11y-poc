@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>a11y-api</AssemblyName>
+    <RootNamespace>A11y.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\A11y.Core\A11y.Core.csproj" />
+    <ProjectReference Include="..\A11y.Scanner\A11y.Scanner.csproj" />
+  </ItemGroup>
+
+</Project>

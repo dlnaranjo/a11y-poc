@@ -68,9 +68,8 @@ public static class Program
         var pages = await BrowserScanner.ScanAsync(config, message => Console.WriteLine(message));
         var scan = ScanAggregator.Build(config.Name, started, config.Tags, pages);
 
-        Directory.CreateDirectory(outDir);
-        File.WriteAllText(Path.Combine(outDir, "scan.json"), JsonSerializer.Serialize(scan, ScanConfig.JsonOptions));
-        WriteOutputs(scan, manual, config, outDir);
+        var files = OutputWriter.Write(scan, manual, config, outDir);
+        PrintSummary(scan, files);
         return scan.Pages.All(page => page.Succeeded) ? 0 : 1;
     }
 
@@ -85,8 +84,7 @@ public static class Program
         var scan = JsonSerializer.Deserialize<ScanResult>(stream, ScanConfig.JsonOptions)
                    ?? throw new InvalidOperationException($"The file {scanPath} is empty.");
 
-        Directory.CreateDirectory(outDir);
-        WriteOutputs(scan, manual, config, outDir);
+        PrintSummary(scan, OutputWriter.Write(scan, manual, config, outDir));
         return 0;
     }
 
@@ -100,22 +98,10 @@ public static class Program
         return 0;
     }
 
-    private static void WriteOutputs(ScanResult scan, ManualReview? manual, ScanConfig config, string outDir)
-    {
-        var inputs = Estimator.FromFindings(scan.Findings).Concat(manual?.ToEstimateInputs() ?? Enumerable.Empty<EstimateInput>());
-        var estimate = Estimator.Calculate(inputs, manual?.ReviewedFlows ?? 0, config.RateCard);
-
-        var reportPath = Path.Combine(outDir, "report.html");
-        var csvPath = Path.Combine(outDir, "findings.csv");
-        File.WriteAllText(reportPath, ReportBuilder.Build(scan, estimate, manual, config));
-        File.WriteAllText(csvPath, CsvExporter.Build(scan, config.MaxInstancesPerFinding));
-
-        PrintSummary(scan, estimate, reportPath, csvPath);
-    }
-
     // Plain lines, one fact each, so the output reads well with a screen reader.
-    private static void PrintSummary(ScanResult scan, Estimate estimate, string reportPath, string csvPath)
+    private static void PrintSummary(ScanResult scan, OutputFiles files)
     {
+        var estimate = files.Estimate;
         Console.WriteLine();
         Console.WriteLine($"Scanned {scan.Pages.Count} page(s), {scan.Pages.Count(page => page.Succeeded)} without errors.");
         foreach (var page in scan.Pages.Where(page => !page.Succeeded))
@@ -138,8 +124,8 @@ public static class Program
             Console.WriteLine($"  {finding.Impact.ToString().ToLowerInvariant()}: {finding.Help} ({finding.RuleId}), {finding.InstanceCount} places");
         }
 
-        Console.WriteLine($"Report: {Path.GetFullPath(reportPath)}");
-        Console.WriteLine($"Azure DevOps import file: {Path.GetFullPath(csvPath)}");
+        Console.WriteLine($"Report: {Path.GetFullPath(files.ReportPath)}");
+        Console.WriteLine($"Azure DevOps import file: {Path.GetFullPath(files.CsvPath)}");
     }
 
     private static Dictionary<string, string> ParseOptions(string[] args)

@@ -16,8 +16,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\A11y.Core\A11y.Core.csproj" />
     <ProjectReference Include="..\..\src\A11y.Scanner\A11y.Scanner.csproj" />
+    <ProjectReference Include="..\..\src\A11y.Api\A11y.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
