@@ -1,0 +1,123 @@
+{
+  "name": "W3C BAD demo (before)",
+  "flows": [
+    {
+      "flow": "Tickets",
+      "url": "https://www.w3.org/WAI/demos/bad/before/tickets.html",
+      "reviewer": "Example reviewer",
+      "screenReader": "NVDA (example)",
+      "browser": "Edge (example)",
+      "date": "2026-11-16",
+      "checks": [
+        {
+          "id": "keyboard",
+          "wcag": "2.1.1",
+          "question": "Can every action be done with the keyboard alone, without a trap?",
+          "status": "fail",
+          "notes": "EXAMPLE DATA, not a real review: the date picker traps the keyboard."
+        },
+        {
+          "id": "focus-visible",
+          "wcag": "2.4.7",
+          "question": "Is the keyboard focus always visible?",
+          "status": "pass",
+          "notes": ""
+        },
+        {
+          "id": "focus-order",
+          "wcag": "2.4.3",
+          "question": "Does focus move in a logical order, and does it return to a sensible place after a dialog or an action?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "headings-landmarks",
+          "wcag": "1.3.1",
+          "question": "With the screen reader, can you move by headings and landmarks and understand the page structure?",
+          "status": "fail",
+          "notes": "EXAMPLE DATA: no landmarks, the page cannot be skimmed by regions."
+        },
+        {
+          "id": "page-title-language",
+          "wcag": "2.4.2",
+          "question": "Does the page have a meaningful title, and is it read in the right language?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "link-purpose",
+          "wcag": "2.4.4",
+          "question": "Is the purpose of every link and button clear from its name, out of context?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "form-labels",
+          "wcag": "3.3.2",
+          "question": "Does every field announce its label, its type and its instructions?",
+          "status": "fail",
+          "notes": "EXAMPLE DATA: fields are read as 'edit' with no name."
+        },
+        {
+          "id": "errors",
+          "wcag": "3.3.1",
+          "question": "Are errors announced and tied to their field, and does the user know what to fix?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "images",
+          "wcag": "1.1.1",
+          "question": "Do informative images have a useful text alternative, and are decorative ones ignored?",
+          "status": "fail",
+          "notes": ""
+        },
+        {
+          "id": "status-messages",
+          "wcag": "4.1.3",
+          "question": "Are messages that appear without moving focus (saved, loading, results) announced?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "custom-controls",
+          "wcag": "4.1.2",
+          "question": "Do custom controls announce their name, role, value and state?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "dialogs",
+          "wcag": "2.4.3",
+          "question": "Do dialogs take focus, keep it inside, and give it back when they close?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "reflow-zoom",
+          "wcag": "1.4.10",
+          "question": "At 400% zoom (or a 320 px wide window), is everything still usable without two-dimensional scrolling?",
+          "status": "notTested",
+          "notes": ""
+        },
+        {
+          "id": "target-size",
+          "wcag": "2.5.8",
+          "question": "Are the touch and click targets large enough and not too close to each other?",
+          "status": "notTested",
+          "notes": ""
+        }
+      ],
+      "findings": [
+        {
+          "title": "Date picker traps keyboard focus (example)",
+          "wcag": "2.1.2",
+          "impact": "serious",
+          "steps": "Tab into the date picker and try to leave it with Tab or Escape.",
+          "evidence": "Example only: no recording."
+        }
+      ]
+    }
+  ],
+  "reviewedFlows": 0
+}

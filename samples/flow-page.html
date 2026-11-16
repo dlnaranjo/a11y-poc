@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flow demo</title>
+<!-- Used by the tests: the problem only appears after the steps run (type in the field, press the button). -->
+</head>
+<body>
+<main>
+  <h1>Flow demo</h1>
+  <label for="query">Search</label>
+  <input id="query" type="text">
+  <button id="go" type="button">Search</button>
+  <div id="results"></div>
+</main>
+<script>
+  document.getElementById('go').addEventListener('click', function () {
+    var text = document.getElementById('query').value;
+    var box = document.getElementById('results');
+    box.innerHTML = '<p id="added">Results for ' + text.replace(/</g, '') + '</p><img id="late" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="20" height="20">';
+  });
+</script>
+</body>
+</html>

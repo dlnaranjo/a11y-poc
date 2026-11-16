@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\A11y.Core\A11y.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- axe-core 4.10.2 (MPL-2.0), unmodified, verified against the npm registry checksum. See THIRD-PARTY-NOTICES.md. -->
+    <EmbeddedResource Include="Assets\axe.min.js" LogicalName="axe.min.js" />
+  </ItemGroup>
+
+</Project>

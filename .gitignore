@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+# scan output (may contain page content of the scanned sites)
+out/
+reports/
+*.local.json
