@@ -1,0 +1,34 @@
+# Architecture
+
+## What exists (the proof of concept)
+
+```
+scan.json (config) --> A11y.Cli --> A11y.Scanner --> Edge or Chrome (DevTools protocol) + axe-core
+                          |              |
+                          |              +--> PageScan (raw rules per page)
+                          v
+                      A11y.Core: ScanAggregator --> ScanResult (findings by rule, WCAG criteria, impact)
+                                 Estimator      --> hours and cost from a rate card
+                                 ManualReview   --> checklist and findings made by a person
+                                 ReportBuilder  --> report.html (accessible) ; CsvExporter --> findings.csv
+```
+
+- `A11y.Core` has no browser dependency: everything that matters for the business (grouping, estimating, reporting, manual review) is tested without a browser.
+- `A11y.Scanner` is the only part that touches a browser, through a small DevTools protocol client.
+- `A11y.Cli` is a thin shell. An API would call the same Core and Scanner.
+
+## What a full service would add
+
+- API (.NET) with tenants, domains, scans, findings, estimates and reports, wrapping the same Core.
+- Workers that run the scanner in containers fed by a queue, with screenshots stored as blobs.
+- Findings history per domain, to show regressions between scans.
+- A web application: register a domain, define flows, see results and reports.
+- A manual review module with the screen reader checklist, evidence and recordings stored with the findings.
+- Export to Azure DevOps and Jira through their APIs (the proof of concept writes a CSV so that no credential is needed).
+- Scheduled monitoring, and a channel for reports from assistive technology users.
+
+## Decisions to take before building more
+
+- Whether the product is the automatic scan, the manual review, or the combination (the proof of concept assumes the combination).
+- Where the estimate numbers come from (the rate card defaults are placeholders until they are calibrated with real hours).
+- Scanning pages behind a login means holding the customer's credentials. The proof of concept supports it only through environment variables.
