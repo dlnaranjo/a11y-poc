@@ -208,7 +208,8 @@ internal sealed class BrowserProcess : IAsyncDisposable
 
     private static void TryDelete(string folder)
     {
-        for (var attempt = 0; attempt < 12; attempt++)
+        // Edge keeps helper processes (crash reporter, utility) alive for a few seconds after it closes, and they hold files of the profile.
+        for (var attempt = 0; attempt < 40; attempt++)
         {
             try
             {

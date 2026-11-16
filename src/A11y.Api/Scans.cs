@@ -102,6 +102,10 @@ public sealed class ScanStore
 
     public bool TryGet(string id, out ScanJob job) => _jobs.TryGetValue(id, out job!);
 
+    /// <summary>The newest scans first.</summary>
+    public IReadOnlyList<ScanJob> List(int max) =>
+        _jobs.Values.OrderByDescending(job => job.CreatedAt).Take(Math.Max(max, 1)).ToList();
+
     public void Remove(string id) => _jobs.TryRemove(id, out _);
 }
 

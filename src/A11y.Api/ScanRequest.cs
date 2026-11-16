@@ -125,6 +125,15 @@ public sealed class ScanRequest
             },
         };
 
+        // A page without a name still needs one to be told apart in the report and in the manual review.
+        for (var index = 0; index < config.Pages.Count; index++)
+        {
+            if (string.IsNullOrWhiteSpace(config.Pages[index].Name))
+            {
+                config.Pages[index].Name = $"Page {index + 1}";
+            }
+        }
+
         if (Tags is not null)
         {
             config.Tags = Tags;

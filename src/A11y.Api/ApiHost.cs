@@ -7,6 +7,8 @@ using A11y.Core.Reporting;
 
 namespace A11y.Api;
 
+public sealed record SignInRequest(string? Key);
+
 public sealed record ScanLinks(string Self, string Report, string FindingsCsv, string ScanJson, string ManualReview);
 
 public sealed record ScanSummary(
@@ -53,24 +55,50 @@ public static class ApiHost
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(new ScanStore(options.DataDir, options.MaxStoredScans));
         builder.Services.AddSingleton(new ScanQueue(options.QueueCapacity));
+        builder.Services.AddSingleton(new SessionStore(TimeSpan.FromHours(8)));
+        builder.Services.AddSingleton(new LoginThrottle());
         builder.Services.AddSingleton<IScanRunner>(runner ?? new BrowserScanRunner());
         builder.Services.AddHostedService<ScanWorker>();
 
         var app = builder.Build();
         var keyBytes = Encoding.UTF8.GetBytes(options.ApiKey);
+        var sessions = app.Services.GetRequiredService<SessionStore>();
+        var throttle = app.Services.GetRequiredService<LoginThrottle>();
+
+        bool KeyMatches(string supplied)
+        {
+            var bytes = Encoding.UTF8.GetBytes(supplied);
+            return bytes.Length == keyBytes.Length && CryptographicOperations.FixedTimeEquals(bytes, keyBytes);
+        }
+
+        bool FromTheInterface(HttpContext http) => http.Request.Headers["X-A11y-Client"] == "ui";
 
         app.Use(async (context, next) =>
         {
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             context.Response.Headers["Cache-Control"] = "no-store";
 
-            if (!context.Request.Path.Equals("/health", StringComparison.Ordinal))
+            // The web pages, their scripts and /health are public; the API needs the key or a signed in session (the sign in endpoint checks the key itself).
+            var path = context.Request.Path;
+            var isProtected = path.StartsWithSegments("/api") && !path.Equals("/api/session", StringComparison.Ordinal);
+            if (isProtected)
             {
-                var supplied = Encoding.UTF8.GetBytes(context.Request.Headers["X-Api-Key"].ToString());
-                if (supplied.Length != keyBytes.Length || !CryptographicOperations.FixedTimeEquals(supplied, keyBytes))
+                var viaKey = KeyMatches(context.Request.Headers["X-Api-Key"].ToString());
+                var viaSession = !viaKey && sessions.IsValid(context.Request.Cookies[SessionStore.CookieName]);
+                if (!viaKey && !viaSession)
                 {
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    await context.Response.WriteAsJsonAsync(new { error = "A valid X-Api-Key header is required." });
+                    await context.Response.WriteAsJsonAsync(new { error = "A valid X-Api-Key header or a signed in session is required." });
+                    return;
+                }
+
+                // A cookie is sent by the browser on its own, even from another site. Changes made through a cookie therefore need a header
+                // that another site cannot add without permission (there is no CORS), which closes cross-site request forgery.
+                var changes = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
+                if (viaSession && changes && !FromTheInterface(context))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(new { error = "This request must come from the web interface." });
                     return;
                 }
             }
@@ -79,6 +107,68 @@ public static class ApiHost
         });
 
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+        UiAssets.Map(app);
+
+        app.MapGet("/api/session", (HttpContext http) =>
+            Results.Json(new { signedIn = sessions.IsValid(http.Request.Cookies[SessionStore.CookieName]) }));
+
+        app.MapPost("/api/session", async (HttpContext http, CancellationToken cancellationToken) =>
+        {
+            if (!FromTheInterface(http))
+            {
+                return Problem(StatusCodes.Status403Forbidden, "This request must come from the web interface.");
+            }
+
+            var client = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            if (throttle.IsLocked(client))
+            {
+                http.Response.Headers.RetryAfter = "60";
+                return Problem(StatusCodes.Status429TooManyRequests, "Too many wrong keys. Try again in a minute.");
+            }
+
+            SignInRequest? body;
+            try
+            {
+                body = await http.Request.ReadFromJsonAsync<SignInRequest>(ScanConfig.JsonOptions, cancellationToken);
+            }
+            catch (JsonException)
+            {
+                return Problem(StatusCodes.Status400BadRequest, "The body is not valid JSON.");
+            }
+
+            if (body?.Key is null || !KeyMatches(body.Key))
+            {
+                throttle.RecordFailure(client);
+                await Task.Delay(300, cancellationToken);
+                return Problem(StatusCodes.Status401Unauthorized, "That key was not accepted.");
+            }
+
+            throttle.Reset(client);
+            http.Response.Cookies.Append(SessionStore.CookieName, sessions.Create(), new CookieOptions
+            {
+                HttpOnly = true,
+                SameSite = SameSiteMode.Strict,
+                Secure = http.Request.IsHttps,
+                MaxAge = sessions.Lifetime,
+                Path = "/",
+            });
+            return Results.Json(new { signedIn = true });
+        });
+
+        app.MapDelete("/api/session", (HttpContext http) =>
+        {
+            if (!FromTheInterface(http))
+            {
+                return Problem(StatusCodes.Status403Forbidden, "This request must come from the web interface.");
+            }
+
+            sessions.Remove(http.Request.Cookies[SessionStore.CookieName]);
+            http.Response.Cookies.Delete(SessionStore.CookieName, new CookieOptions { Path = "/" });
+            return Results.Json(new { signedIn = false });
+        });
+
+        app.MapGet("/api/scans", (ScanStore store) => Results.Json(store.List(50).Select(ToResponse).ToList()));
 
         app.MapPost("/api/scans", async (HttpContext http, ScanStore store, ScanQueue queue, CancellationToken cancellationToken) =>
         {
@@ -135,6 +225,19 @@ public static class ApiHost
 
         app.MapGet("/api/scans/{id}/scan.json", (string id, ScanStore store, HttpContext http) =>
             Download(id, store, http, OutputWriter.ScanFile, "application/json; charset=utf-8", inline: false));
+
+        // What the manual review form needs: the review already saved, or a new checklist with one entry per scanned page.
+        app.MapGet("/api/scans/{id}/manual-review", (string id, ScanStore store) =>
+        {
+            if (!store.TryGet(id, out var job))
+            {
+                return NotFound();
+            }
+
+            return job.Status == ScanStatus.Completed
+                ? Results.Json(job.Manual ?? ManualReview.CreateTemplate(job.Config), ScanConfig.JsonOptions)
+                : Problem(StatusCodes.Status409Conflict, "The scan is not finished yet.");
+        });
 
         app.MapPut("/api/scans/{id}/manual-review", async (string id, HttpContext http, ScanStore store, CancellationToken cancellationToken) =>
         {

@@ -10,4 +10,9 @@
     <ProjectReference Include="..\A11y.Scanner\A11y.Scanner.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The web interface, served from memory. Keep the files flat in Ui\ : the resource name is ui/<file>. -->
+    <EmbeddedResource Include="Ui\*" LogicalName="ui/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

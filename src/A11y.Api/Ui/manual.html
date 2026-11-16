@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual review - a11y-poc</title>
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <p class="brand">a11y-poc</p>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="/">Scans</a></li>
+      <li><button type="button" id="sign-out" hidden>Sign out</button></li>
+    </ul>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <h1 id="manual-title" tabindex="-1">Manual review</h1>
+  <p><a id="back" href="/">Back to the scan</a></p>
+  <p class="lead">Record what you found by using each page with a screen reader and the keyboard. Automatic tools find only part of the problems; this is the part that cannot be replaced. What you save is added to the report and to the estimate.</p>
+  <p id="manual-error" class="error" role="alert" hidden></p>
+
+  <div id="form-errors" class="error-summary" role="alert" tabindex="-1" hidden>
+    <h2>There is a problem</h2>
+    <ul></ul>
+  </div>
+
+  <form id="manual" novalidate hidden>
+    <div id="flows"></div>
+    <p class="actions"><button type="submit" class="primary" id="save">Save the manual review</button></p>
+    <p id="saved" class="success" role="status" hidden>Saved. The report and the estimate were updated. <a id="saved-link" href="/">Back to the scan</a></p>
+  </form>
+
+  <div id="status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+</main>
+<script src="/ui/app.js"></script>
+<script src="/ui/manual.js"></script>
+</body>
+</html>

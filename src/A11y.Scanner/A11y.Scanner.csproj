@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The tests drive the web interface with the same small DevTools client. -->
+    <InternalsVisibleTo Include="A11y.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- axe-core 4.10.2 (MPL-2.0), unmodified, verified against the npm registry checksum. See THIRD-PARTY-NOTICES.md. -->
     <EmbeddedResource Include="Assets\axe.min.js" LogicalName="axe.min.js" />
   </ItemGroup>

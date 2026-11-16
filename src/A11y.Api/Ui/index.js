@@ -1,0 +1,225 @@
+/* Sign in, start a scan, list recent scans. */
+(function () {
+  'use strict';
+
+  const A = window.A11y;
+  const h = A.h;
+  const signin = document.getElementById('signin');
+  const app = document.getElementById('app');
+  const pages = document.getElementById('pages');
+  const summary = document.getElementById('form-errors');
+  let counter = 0;
+
+  function value(id) {
+    const field = document.getElementById(id);
+    return field ? field.value.trim() : '';
+  }
+
+  // ---- sign in ----
+
+  function showSignIn() {
+    signin.hidden = false;
+    app.hidden = true;
+  }
+
+  async function showApp(focusHeading) {
+    signin.hidden = true;
+    app.hidden = false;
+    A.wireSignOut();
+    if (!pages.querySelector('.page-row')) {
+      addPageRow(false);
+    }
+
+    await loadRecent();
+    if (focusHeading) {
+      document.getElementById('new-title').focus();
+      A.announce('Signed in. You can start a new scan.');
+    }
+  }
+
+  document.getElementById('signin-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const input = document.getElementById('key');
+    const error = document.getElementById('signin-error');
+    error.hidden = true;
+    input.removeAttribute('aria-invalid');
+
+    function fail(message) {
+      error.textContent = message;
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', 'signin-error key-hint');
+      input.focus();
+    }
+
+    if (!input.value) {
+      fail('Enter the API key.');
+      return;
+    }
+
+    const result = await A.api('/api/session', { method: 'POST', body: { key: input.value } });
+    if (result.ok) {
+      input.value = '';
+      await showApp(true);
+      return;
+    }
+
+    fail(result.status === 429 ? 'Too many wrong keys. Wait a minute and try again.' : 'That key was not accepted.');
+  });
+
+  // ---- the pages of a new scan ----
+
+  function addPageRow(moveFocus) {
+    counter += 1;
+    const n = counter;
+    const row = h('fieldset', { class: 'page-row', 'data-index': n },
+      h('legend', { text: 'Page' }),
+      h('div', { class: 'field' },
+        h('label', { for: 'page-name-' + n, text: 'Page name' }),
+        h('input', { id: 'page-name-' + n, type: 'text', maxlength: 100, autocomplete: 'off' })),
+      h('div', { class: 'field' },
+        h('label', { for: 'page-url-' + n }, 'Address (URL) ', h('span', { class: 'required', text: '(required)' })),
+        h('p', { id: 'page-url-hint-' + n, class: 'hint', text: 'Starts with https:// or http://. Only public addresses can be scanned.' }),
+        h('input', { id: 'page-url-' + n, type: 'url', autocomplete: 'off', 'aria-describedby': 'page-url-hint-' + n })),
+      h('details', null,
+        h('summary', { text: 'Steps to run before the scan (optional)' }),
+        h('div', { class: 'field' },
+          h('label', { for: 'page-steps-' + n, text: 'Steps as JSON' }),
+          h('p', { id: 'page-steps-hint-' + n, class: 'hint',
+            text: 'A list of actions: click, fill, press or waitFor, each with a CSS selector. Example: [{"action":"fill","selector":"#q","value":"shoes"},{"action":"click","selector":"#go"}]' }),
+          h('textarea', { id: 'page-steps-' + n, rows: 4, spellcheck: 'false', 'aria-describedby': 'page-steps-hint-' + n }))),
+      h('button', { type: 'button', class: 'remove', onclick: function () { removePageRow(row); } }, 'Remove page'));
+
+    pages.appendChild(row);
+    renumber();
+    if (moveFocus) {
+      document.getElementById('page-name-' + n).focus();
+      A.announce('Page ' + pages.querySelectorAll('.page-row').length + ' added.');
+    }
+  }
+
+  function removePageRow(row) {
+    row.remove();
+    renumber();
+    document.getElementById('add-page').focus();
+    A.announce('Page removed. ' + pages.querySelectorAll('.page-row').length + ' pages left.');
+  }
+
+  // Keeps the names that people hear in step with the position of each page.
+  function renumber() {
+    const rows = Array.from(pages.querySelectorAll('.page-row'));
+    rows.forEach(function (row, index) {
+      const position = index + 1;
+      row.querySelector('legend').textContent = 'Page ' + position;
+      const remove = row.querySelector('button.remove');
+      remove.textContent = 'Remove page ' + position;
+      remove.hidden = rows.length === 1;
+    });
+  }
+
+  document.getElementById('add-page').addEventListener('click', function () {
+    addPageRow(true);
+  });
+
+  // ---- start a scan ----
+
+  document.getElementById('new-scan').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    summary.hidden = true;
+    const problems = [];
+    const rows = Array.from(pages.querySelectorAll('.page-row'));
+
+    const requestPages = rows.map(function (row, index) {
+      const n = row.dataset.index;
+      const page = { name: value('page-name-' + n), url: value('page-url-' + n) };
+      if (!page.url) {
+        problems.push({ message: 'Enter the address of page ' + (index + 1) + '.', field: 'page-url-' + n });
+      }
+
+      const rawSteps = value('page-steps-' + n);
+      if (rawSteps) {
+        try {
+          const steps = JSON.parse(rawSteps);
+          if (!Array.isArray(steps)) {
+            throw new Error('not a list');
+          }
+
+          page.steps = steps;
+        } catch (error) {
+          problems.push({ message: 'The steps of page ' + (index + 1) + ' must be a JSON list.', field: 'page-steps-' + n });
+        }
+      }
+
+      return page;
+    });
+
+    const rate = Number(value('rate'));
+    if (value('rate') === '' || !(rate >= 0)) {
+      problems.push({ message: 'Enter an hourly rate of zero or more.', field: 'rate' });
+    }
+
+    if (problems.length) {
+      A.showProblems(summary, problems);
+      return;
+    }
+
+    const request = {
+      name: value('scan-name'),
+      pages: requestPages,
+      rateCard: { hourlyRate: rate, currency: value('currency') || 'USD' },
+    };
+    if (document.getElementById('best-practice').checked) {
+      request.tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+    }
+
+    const start = document.getElementById('start');
+    start.disabled = true;
+    const result = await A.api('/api/scans', { method: 'POST', body: request });
+    if (result.status === 202 && result.data) {
+      window.location.href = '/scan?id=' + encodeURIComponent(result.data.id);
+      return;
+    }
+
+    start.disabled = false;
+    if (result.status === 401) {
+      showSignIn();
+      return;
+    }
+
+    A.showProblems(summary, [{ message: (result.data && result.data.error) || 'The scan could not be started.', field: null }]);
+  });
+
+  // ---- recent scans ----
+
+  async function loadRecent() {
+    const result = await A.api('/api/scans');
+    const table = document.getElementById('recent');
+    const empty = document.getElementById('recent-empty');
+    const body = table.querySelector('tbody');
+    A.clear(body);
+
+    const scans = result.ok && Array.isArray(result.data) ? result.data : [];
+    table.hidden = scans.length === 0;
+    empty.hidden = scans.length !== 0;
+    scans.forEach(function (scan) {
+      const estimate = scan.summary
+        ? A.hours(scan.summary.hoursLow) + ' to ' + A.hours(scan.summary.hoursHigh) + ' hours'
+        : 'not yet';
+      body.appendChild(h('tr', null,
+        h('th', { scope: 'row' }, h('a', { href: '/scan?id=' + encodeURIComponent(scan.id), text: scan.name })),
+        h('td', { text: A.sentenceCase(scan.status) }),
+        h('td', { text: A.formatDate(scan.createdAt) }),
+        h('td', { text: scan.summary ? String(scan.summary.failedRules) : 'not yet' }),
+        h('td', { text: estimate })));
+    });
+  }
+
+  (async function start() {
+    const session = await A.api('/api/session');
+    if (session.data && session.data.signedIn) {
+      await showApp(false);
+    } else {
+      showSignIn();
+    }
+  })();
+})();

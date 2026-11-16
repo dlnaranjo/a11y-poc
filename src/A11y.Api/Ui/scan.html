@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan - a11y-poc</title>
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <p class="brand">a11y-poc</p>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="/">Scans</a></li>
+      <li><button type="button" id="sign-out" hidden>Sign out</button></li>
+    </ul>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <h1 id="scan-title" tabindex="-1">Scan</h1>
+  <p id="scan-state">Loading the scan.</p>
+  <p id="scan-error" class="error" role="alert" hidden></p>
+
+  <div id="results" hidden>
+    <section aria-labelledby="summary-title">
+      <h2 id="summary-title">Summary</h2>
+      <dl id="summary" class="facts"></dl>
+    </section>
+
+    <section aria-labelledby="estimate-title">
+      <h2 id="estimate-title">Estimate of the effort to fix</h2>
+      <div class="table-scroll">
+        <table>
+          <caption>Estimated hours and cost</caption>
+          <thead>
+            <tr><th scope="col">Item</th><th scope="col">Estimate</th></tr>
+          </thead>
+          <tbody id="estimate"></tbody>
+        </table>
+      </div>
+      <p class="note">These numbers come from a configurable rate card whose values are assumptions to be calibrated with real hours. They are not measurements.</p>
+    </section>
+
+    <section aria-labelledby="files-title">
+      <h2 id="files-title">Report and files</h2>
+      <ul>
+        <li><a id="link-report" href="#" target="_blank" rel="noopener">Open the report (opens in a new tab)</a></li>
+        <li><a id="link-csv" href="#">Download findings.csv, the Azure DevOps import file</a></li>
+        <li><a id="link-json" href="#">Download scan.json, the raw result</a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="manual-title">
+      <h2 id="manual-title">Manual review with a screen reader</h2>
+      <p id="manual-state"></p>
+      <p><a id="link-manual" class="button" href="#">Add or edit the manual review</a></p>
+    </section>
+
+    <section aria-labelledby="findings-title">
+      <h2 id="findings-title">Findings</h2>
+      <div id="findings"></div>
+    </section>
+  </div>
+
+  <div id="status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+</main>
+<script src="/ui/app.js"></script>
+<script src="/ui/scan.js"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility scans - a11y-poc</title>
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <p class="brand">a11y-poc</p>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="/">Scans</a></li>
+      <li><button type="button" id="sign-out" hidden>Sign out</button></li>
+    </ul>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <h1>Accessibility scans</h1>
+  <p class="lead">Scan pages with a real browser and axe-core, get an estimate of the effort to fix what is found, and add the manual review made with a screen reader.</p>
+
+  <section id="signin" aria-labelledby="signin-title" hidden>
+    <h2 id="signin-title">Sign in</h2>
+    <form id="signin-form" novalidate>
+      <p id="signin-error" class="error" role="alert" hidden></p>
+      <div class="field">
+        <label for="key">API key</label>
+        <p id="key-hint" class="hint">The key that was set in A11Y_API_KEY when the service was started.</p>
+        <input id="key" name="key" type="password" autocomplete="off" required aria-describedby="key-hint">
+      </div>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <section aria-labelledby="new-title">
+      <h2 id="new-title" tabindex="-1">New scan</h2>
+      <div id="form-errors" class="error-summary" role="alert" tabindex="-1" hidden>
+        <h3>There is a problem</h3>
+        <ul></ul>
+      </div>
+      <form id="new-scan" novalidate>
+        <div class="field">
+          <label for="scan-name">Name <span class="optional">(optional)</span></label>
+          <input id="scan-name" type="text" maxlength="100" autocomplete="off">
+        </div>
+
+        <div id="pages"></div>
+        <p><button type="button" id="add-page">Add another page</button></p>
+
+        <fieldset>
+          <legend>Rules</legend>
+          <div class="checkbox">
+            <input id="best-practice" type="checkbox">
+            <label for="best-practice">Also include best practices (advice that is not part of WCAG)</label>
+          </div>
+          <p class="hint">By default the scan checks WCAG 2.0, 2.1 and 2.2 at levels A and AA.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Estimate</legend>
+          <div class="field">
+            <label for="rate">Hourly rate</label>
+            <input id="rate" type="number" min="0" step="0.01" value="25" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="currency">Currency</label>
+            <input id="currency" type="text" value="USD" maxlength="8" autocomplete="off">
+          </div>
+          <p class="hint">The numbers behind the estimate are assumptions that must be calibrated with real hours. They are not measurements.</p>
+        </fieldset>
+
+        <button type="submit" class="primary" id="start">Start scan</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="recent-title">
+      <h2 id="recent-title">Recent scans</h2>
+      <p id="recent-empty" hidden>There are no scans yet.</p>
+      <div class="table-scroll">
+        <table id="recent" hidden>
+          <caption>Recent scans, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Status</th>
+              <th scope="col">Started</th>
+              <th scope="col">Failed rules</th>
+              <th scope="col">Estimate</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+</main>
+<script src="/ui/app.js"></script>
+<script src="/ui/index.js"></script>
+</body>
+</html>
