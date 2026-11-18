@@ -82,16 +82,28 @@ internal sealed class BrowserProcess : IAsyncDisposable
 {
     private readonly Process _process;
     private readonly string _profile;
+    private readonly IDisposable? _job;
 
-    private BrowserProcess(Process process, string profile, Uri webSocket)
+    private BrowserProcess(Process process, string profile, Uri webSocket, IDisposable? job)
     {
         _process = process;
         _profile = profile;
         WebSocket = webSocket;
+        _job = job;
     }
 
     /// <summary>The address of the browser-wide DevTools endpoint, local to this machine.</summary>
     public Uri WebSocket { get; }
+
+    /// <summary>The process id of the browser that was started.</summary>
+    public int ProcessId => _process.Id;
+
+    /// <summary>
+    /// The ids of every process of this browser, helpers included: on Windows the ones in its job, elsewhere only the one that was started.
+    /// For diagnosis and tests.
+    /// </summary>
+    public IReadOnlyList<int> ProcessIds =>
+        OperatingSystem.IsWindows() && _job is WindowsJob job ? job.ProcessIds() : new[] { _process.Id };
 
     public static async Task<BrowserProcess> LaunchAsync(BrowserSpec spec, CancellationToken cancellationToken)
     {
@@ -99,47 +111,72 @@ internal sealed class BrowserProcess : IAsyncDisposable
         var profile = Path.Combine(Path.GetTempPath(), "a11y-poc-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(profile);
 
-        var start = new ProcessStartInfo(executable)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var arguments = new List<string>();
         if (spec.Headless)
         {
-            start.ArgumentList.Add("--headless=new");
+            arguments.Add("--headless=new");
         }
 
-        foreach (var argument in new[]
-                 {
-                     $"--user-data-dir={profile}",
-                     "--remote-debugging-port=0",
-                     "--no-first-run",
-                     "--no-default-browser-check",
-                     "--disable-extensions",
-                     "--disable-background-networking",
-                     "--disable-sync",
-                     "about:blank",
-                 })
+        arguments.AddRange(new[]
         {
-            start.ArgumentList.Add(argument);
-        }
+            $"--user-data-dir={profile}",
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-extensions",
+            "--disable-background-networking",
+            "--disable-sync",
+            "about:blank",
+        });
 
-        var process = Process.Start(start) ?? throw new InvalidOperationException("The browser could not be started.");
-        process.OutputDataReceived += (_, _) => { };
-        process.ErrorDataReceived += (_, _) => { };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        Process process;
+        IDisposable? job = null;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                // Every process of the browser goes in a job that Windows closes for us, so none is ever left running after the scan.
+                var windows = WindowsJob.Create();
+                job = windows;
+                process = windows.Start(executable, arguments);
+            }
+            else
+            {
+                var start = new ProcessStartInfo(executable)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                foreach (var argument in arguments)
+                {
+                    start.ArgumentList.Add(argument);
+                }
+
+                process = Process.Start(start) ?? throw new InvalidOperationException("The browser could not be started.");
+                process.OutputDataReceived += (_, _) => { };
+                process.ErrorDataReceived += (_, _) => { };
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+            }
+        }
+        catch
+        {
+            job?.Dispose();
+            TryDelete(profile);
+            throw;
+        }
 
         try
         {
             var webSocket = await WaitForEndpointAsync(profile, process, cancellationToken);
-            return new BrowserProcess(process, profile, webSocket);
+            return new BrowserProcess(process, profile, webSocket, job);
         }
         catch
         {
             Kill(process);
+            job?.Dispose();
             TryDelete(profile);
             throw;
         }
@@ -186,6 +223,8 @@ internal sealed class BrowserProcess : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Kill(_process);
+        // Closing the job kills every other process the browser started, so none is left behind.
+        _job?.Dispose();
         await Task.Delay(500);
         TryDelete(_profile);
         _process.Dispose();
