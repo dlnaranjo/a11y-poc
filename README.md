@@ -4,7 +4,7 @@ A proof of concept for an accessibility audit service. You give it pages and flo
 
 The idea behind it: automatic tools find only part of the accessibility problems, so the product is the combination of a fast automatic scan, an effort estimate, and the manual review with a screen reader that nothing replaces. This repository is a one-month-at-most proof of concept to find out whether that is worth building. See `docs/architecture.md` for what a full service would look like.
 
-Status: a web interface and an HTTP API with an in-process queue. No database and no monitoring yet.
+Status: a web interface and an HTTP API with an in-process queue, and a crawl that finds more pages by following links. No database and no monitoring yet.
 
 ## What you need
 
@@ -26,7 +26,7 @@ To use your own key, set `A11Y_API_KEY` first. The service never runs without a 
 Plain HTML, CSS and JavaScript embedded in the service: no framework, no third-party code, no inline script. It is built to meet WCAG 2.2 AA and a test scans every page, in every state, with the same engine as the product.
 
 - **Sign in** with the API key. The key is checked once and exchanged for a session cookie (HttpOnly, SameSite=Strict); the page never stores it. Too many wrong keys from one address are refused for a minute.
-- **New scan**: a name, one or more pages (each with an address and, optionally, steps to run before the scan), whether to include best practices, and the hourly rate for the estimate. Mistakes are listed in an error summary that takes the focus, with links to the fields.
+- **New scan**: a name, one or more pages (each with an address and, optionally, steps to run before the scan), whether to also scan the pages they link to (see "Finding more pages"), whether to include best practices, and the hourly rate for the estimate. Mistakes are listed in an error summary that takes the focus, with links to the fields.
 - **A scan**: shows its progress, then the summary, the estimate, the findings (with where each one failed and how to fix it), and links to the report, the Azure DevOps CSV and the raw result.
 - **Manual review**: one section per page with the 14 checks a person answers with a screen reader and the keyboard (each tied to a WCAG criterion), and the findings they add. Saving it rebuilds the report and the estimate.
 - Screen reader behavior: one `h1` per page, landmarks, a skip link, labelled fields, tables with captions, a polite live region that announces changes of state without moving focus, and focus moved to where the user needs it after adding or removing things.
@@ -45,13 +45,39 @@ A page can be a flow: its steps run after the page loads and before the scan, so
 
 Actions: `click`, `fill`, `press` and `waitFor`, each with a CSS selector; `fill` and `press` need a `value`. A value may say `${A11Y_STEP_NAME}`, which reads that environment variable of the service, so a test account password never has to be typed in a request. Only variables that start with `A11Y_STEP_` can be read, and the operator creates them on purpose.
 
+## Finding more pages
+
+Listing every page of a site is slow, so a scan can follow links. Tick "Also scan the pages that these pages link to", or add `crawl` to the API request:
+
+```json
+"crawl": { "maxPages": 12, "maxDepth": 2, "maxPagesPerTemplate": 2, "stayInFolder": true, "excludePaths": ["/admin"] }
+```
+
+- **maxPages**: the most pages in total, counting the pages you listed (default 20, at most 30 unless the operator raises `MaxCrawlPages`).
+- **maxDepth**: how many links away from a listed page (default 2, at most 4). The nearest pages are scanned first.
+- **maxPagesPerTemplate**: how many pages of the same kind to scan (default 2). `/product/12` and `/product/13` are the same kind, and so are `/list?page=1` and `/list?page=2`: a site with a thousand products would otherwise fill the scan with one page, and pages of the same kind share their problems.
+- **stayInFolder**: only follow addresses inside the folder of a listed page (`/docs/guide/start.html` keeps the crawl inside `/docs/guide/`). Without it the crawl may go anywhere on the same site, which from a page deep in a big site means the whole site.
+- **excludePaths**: beginnings of paths not to follow, such as `/admin`.
+
+Rules that are always on, because they protect the site that is scanned:
+
+- It stays on the sites of the pages you listed (same scheme, host and port). A listed page that redirects to another name, such as `example.com` to `www.example.com`, makes that name part of the site.
+- It reads the site's `robots.txt` (RFC 9309) and does not follow what it forbids. The group that names `A11yPoc` wins over the group for everyone; the longest matching rule decides; `Crawl-delay` is honoured up to 10 seconds. A site whose `robots.txt` cannot be read because the server fails is left alone, and a site without one is open. The pages you list yourself are always scanned: asking for a page is your decision, and you must own the site or have permission.
+- It does not follow downloads (PDF, images, archives, office files) or links that do something when opened (sign out, delete, unsubscribe).
+- Every request says who is asking: the browser's own user agent with `A11yPoc/0.1` added. The operator can put contact details in it with `A11Y_USER_AGENT_SUFFIX` (for example `A11yPoc/0.1 (+mailto:audits@your-company.example)`), which is a good idea before scanning sites that are not yours.
+- It leaves a pause between pages, and a crawl stops starting pages shortly before the service's time limit (`MaxScanSeconds`), so a long crawl ends with the pages it has instead of losing them.
+
+Each page of the result says how many links it is from a listed page (`depth`) and which page linked to it (`foundOn`) in `scan.json`. Pages found by following links are named with their path. The crawler counts why links were not followed (another site, robots.txt, too many pages of one kind, and so on), but the report and the interface do not show it yet.
+
+What the crawl does not do: it does not sign in, fill forms or click buttons (use steps on a listed page for that), it does not read `sitemap.xml`, and it only finds links that are in the page after it loads, not pages that exist but are not linked.
+
 ## The API
 
 Everything the interface does goes through the API, so it can be used from scripts too. Send the key in the `X-Api-Key` header.
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `tags`, `rateCard`, `maxInstancesPerFinding` (see `samples/w3c-bad.request.json`). Answers 202 with the id; 429 when the queue is full |
+| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `tags`, `rateCard`, `maxInstancesPerFinding`, `crawl` (see `samples/w3c-bad.request.json` and "Finding more pages"). Answers 202 with the id; 429 when the queue is full |
 | `GET /api/scans` | The newest scans first |
 | `GET /api/scans/{id}` | Status (`queued`, `running`, `completed`, `failed`) and, when done, a summary with the estimate |
 | `GET /api/scans/{id}/report` | The HTML report |
@@ -91,7 +117,7 @@ Each failed rule costs a fixed part (find the cause, fix the component) plus a s
 
 - Automatic checks find only part of the problems; a report with no failures is not a certificate of conformance. The report says so.
 - Cross-origin frames that run in another process are not analysed. Pages that need a login need steps with `${A11Y_STEP_...}` credentials; the service never stores them.
-- `robots.txt` is not consulted: scan only sites you own or have written permission to test.
+- `robots.txt` is respected only for the pages found by following links, never for the pages you list: scan only sites you own or have written permission to test.
 - The interface and the report are in English. The estimate rate card is a placeholder until calibrated.
 
 ## Tests

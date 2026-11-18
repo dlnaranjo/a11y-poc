@@ -1,0 +1,9 @@
+{
+  "name": "W3C BAD demo (before), found by following links",
+  "tags": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+  "pages": [
+    { "name": "Home", "url": "https://www.w3.org/WAI/demos/bad/before/home.html" }
+  ],
+  "crawl": { "maxPages": 12, "maxDepth": 2, "stayInFolder": true },
+  "rateCard": { "hourlyRate": 25, "currency": "USD", "contingencyPercent": 30, "retestFraction": 0.2, "instanceCap": 50, "manualReviewHoursPerFlow": 2 }
+}
