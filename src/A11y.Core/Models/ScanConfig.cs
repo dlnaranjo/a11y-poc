@@ -15,6 +15,12 @@ public sealed class ScanConfig
     /// <summary>axe-core tags to run. Add "best-practice" to also get items that are advice, not WCAG.</summary>
     public List<string> Tags { get; set; } = new() { "wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa" };
 
+    /// <summary>
+    /// The WCAG version and level the scan was asked for. The tags above are what actually runs; this says what they were chosen for,
+    /// so the report can name it. Null when the tags were chosen by hand.
+    /// </summary>
+    public A11y.Core.Analysis.WcagTarget? Target { get; set; }
+
     public BrowserSpec Browser { get; set; } = new();
 
     /// <summary>When set, the scan also follows the links of the pages it scans (same site only) and scans what it finds.</summary>

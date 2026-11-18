@@ -162,6 +162,21 @@ internal sealed class UiBrowser : IAsyncDisposable
                 $"{rule.GetProperty("id").GetString()} ({rule.GetProperty("impact").GetString()}): {string.Join(" | ", rule.GetProperty("nodes").EnumerateArray().Select(n => n.GetString()))}"));
     }
 
+    /// <summary>The rules the engine has, with their tags, as the engine itself lists them.</summary>
+    public async Task<IReadOnlyList<(string Id, string[] Tags)>> AxeRulesAsync()
+    {
+        if (await EvalAsync("typeof axe !== 'undefined'") != "true")
+        {
+            await EvalAsync(AxeSource);
+        }
+
+        var json = await EvalAsync("JSON.stringify(axe.getRules().map(r => ({ id: r.ruleId, tags: r.tags })))");
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.EnumerateArray()
+            .Select(rule => (rule.GetProperty("id").GetString()!, rule.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()!).ToArray()))
+            .ToList();
+    }
+
     private static string LoadAxe()
     {
         using var stream = typeof(BrowserScanner).Assembly.GetManifestResourceStream("axe.min.js")

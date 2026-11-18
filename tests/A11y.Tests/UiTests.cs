@@ -44,6 +44,8 @@ public class WebInterfaceHttpTests
     [InlineData("/", "text/html")]
     [InlineData("/scan", "text/html")]
     [InlineData("/manual", "text/html")]
+    [InlineData("/guide", "text/html")]
+    [InlineData("/ui/guide.js", "text/javascript")]
     [InlineData("/ui/app.css", "text/css")]
     [InlineData("/ui/app.js", "text/javascript")]
     [InlineData("/ui/index.js", "text/javascript")]

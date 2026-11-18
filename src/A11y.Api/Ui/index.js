@@ -206,8 +206,9 @@
     if (crawl) {
       request.crawl = crawl;
     }
+    request.target = { version: value('wcag-version'), level: value('wcag-level') };
     if (document.getElementById('best-practice').checked) {
-      request.tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+      request.tags = ['best-practice'];
     }
 
     const start = document.getElementById('start');

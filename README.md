@@ -4,7 +4,7 @@ A proof of concept for an accessibility audit service. You give it pages and flo
 
 The idea behind it: automatic tools find only part of the accessibility problems, so the product is the combination of a fast automatic scan, an effort estimate, and the manual review with a screen reader that nothing replaces. This repository is a one-month-at-most proof of concept to find out whether that is worth building. See `docs/architecture.md` for what a full service would look like.
 
-Status: a web interface and an HTTP API with an in-process queue, and a crawl that finds more pages by following links. No database and no monitoring yet.
+Status: a web interface and an HTTP API with an in-process queue, a choice of WCAG version and level, a crawl that finds more pages by following links, and a manual test guide for the criteria that no tool can decide. No database and no monitoring yet.
 
 ## What you need
 
@@ -45,6 +45,32 @@ A page can be a flow: its steps run after the page loads and before the scan, so
 
 Actions: `click`, `fill`, `press` and `waitFor`, each with a CSS selector; `fill` and `press` need a `value`. A value may say `${A11Y_STEP_NAME}`, which reads that environment variable of the service, so a test account password never has to be typed in a request. Only variables that start with `A11Y_STEP_` can be read, and the operator creates them on purpose.
 
+## WCAG version and level
+
+A scan is checked against one WCAG version (2.0, 2.1 or 2.2) and one level (A, AA or AAA). The default is 2.2 AA, which is what laws and public tenders ask for most often. A level includes the lower ones (AA means A and AA) and a version includes the earlier ones (2.2 means 2.0, 2.1 and 2.2). In the form these are two lists under "Rules"; in the API it is `target`:
+
+```json
+"target": { "version": "2.2", "level": "AA" }
+```
+
+The target is turned into the tags of axe-core, so the engine runs only the rules that belong to it. Any `tags` in the request are added on top (for example `best-practice`); without a `target`, `tags` is the whole selection, as before. The report and `scan.json` say which target was asked for.
+
+Two limits, both honest ones. Level AAA includes A and AA, but axe-core 4.10.2 has only three AAA rules, so most of AAA can only be checked by hand. And WCAG 2.2 level A adds two criteria (3.2.6 and 3.3.7) for which the engine has no rule, so the rules that run for 2.2 A are the same as for 2.1 A.
+
+## Manual test guide
+
+An automatic scan decides only part of the criteria. The engine has at least one rule for 23 of the 55 criteria of WCAG 2.2 A and AA, and for most of those the rule checks only that something exists, not that it is good. The guide covers the rest: for each criterion of levels A and AA (56 entries, counting 4.1.1 Parsing, which WCAG 2.2 removed) it says what the criterion means, how to test it by hand step by step, which tools to use, when it passes and when it fails, and how much of it the engine can decide:
+
+- **engine**: the engine decides most of it (for example 1.4.3 contrast, 4.1.2 name, role, value).
+- **partial**: the engine only checks that something exists (for example 1.1.1: an image has alternative text, not that it is good).
+- **exploration**: no rule, but a tool that clicks, tabs and resizes the page could check it (for example 1.4.10 reflow, 2.4.7 focus visible).
+- **judgment**: no rule, it needs a person's judgment (for example 1.3.2 meaningful sequence, 4.1.3 status messages).
+- **multipage**: no rule, it needs several pages compared or a whole process followed (for example 3.2.3 consistent navigation, 3.3.8 accessible authentication).
+
+It is in the interface (`/guide`, with a choice of version, level and "only what has no automatic rule") and in the API (`GET /api/guide?version=2.2&level=AA`). The report of every scan includes a section "What this scan can and cannot tell you" with the same classification for the target it was run for. The classification was made by reading the criteria and counting the rules of the engine, and a test asks the engine itself for its rules, so if axe-core is updated and gains or loses a rule the guide cannot go on saying something that is no longer true. The AAA criteria are not written yet.
+
+The guide is a file, `src/A11y.Core/Guide/wcag-guide.json`, so it can be corrected and extended without touching code.
+
 ## Finding more pages
 
 Listing every page of a site is slow, so a scan can follow links. Tick "Also scan the pages that these pages link to", or add `crawl` to the API request:
@@ -77,7 +103,8 @@ Everything the interface does goes through the API, so it can be used from scrip
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `tags`, `rateCard`, `maxInstancesPerFinding`, `crawl` (see `samples/w3c-bad.request.json` and "Finding more pages"). Answers 202 with the id; 429 when the queue is full |
+| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `target`, `tags`, `rateCard`, `maxInstancesPerFinding`, `crawl` (see `samples/w3c-bad.request.json`, "WCAG version and level" and "Finding more pages"). Answers 202 with the id; 429 when the queue is full |
+| `GET /api/guide` | The manual test guide for a target: `?version=2.2&level=AA` (the default). Each criterion with how to test it and how much of it the engine decides |
 | `GET /api/scans` | The newest scans first |
 | `GET /api/scans/{id}` | Status (`queued`, `running`, `completed`, `failed`) and, when done, a summary with the estimate |
 | `GET /api/scans/{id}/report` | The HTML report |

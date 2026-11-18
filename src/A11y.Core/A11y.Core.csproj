@@ -1,3 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <!-- The manual test guide: how to check each WCAG criterion by hand, and how much of it the automatic engine can decide. -->
+    <EmbeddedResource Include="Guide\wcag-guide.json" LogicalName="wcag-guide.json" />
+  </ItemGroup>
+
 </Project>

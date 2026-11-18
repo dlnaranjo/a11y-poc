@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using A11y.Core.Estimation;
+using A11y.Core.Guide;
 using A11y.Core.Manual;
 using A11y.Core.Models;
 
@@ -51,11 +52,13 @@ public static class ReportBuilder
         html.AppendLine("<a class=\"skip\" href=\"#main\">Skip to the report</a>");
         html.AppendLine("<header>");
         html.AppendLine($"<h1>{E(title)}</h1>");
-        html.AppendLine($"<p>Scan started {E(scan.StartedAt.ToString("yyyy-MM-dd HH:mm 'UTC'zzz", CultureInfo.InvariantCulture))}. Rules run: {E(string.Join(", ", scan.Tags))}. Engine: axe-core {E(scan.EngineVersion ?? "unknown")}.</p>");
+        var checkedAgainst = scan.Target is null ? "" : $"Checked against {scan.Target}. ";
+        html.AppendLine($"<p>Scan started {E(scan.StartedAt.ToString("yyyy-MM-dd HH:mm 'UTC'zzz", CultureInfo.InvariantCulture))}. {E(checkedAgainst)}Rules run: {E(string.Join(", ", scan.Tags))}. Engine: axe-core {E(scan.EngineVersion ?? "unknown")}.</p>");
         html.AppendLine("</header>");
         html.AppendLine("<main id=\"main\">");
 
         AppendSummary(html, scan, manual);
+        AppendCoverage(html, scan);
         AppendEstimate(html, estimate, config.RateCard);
         AppendFindings(html, scan, config.MaxInstancesPerFinding);
         AppendNeedsReview(html, scan);
@@ -92,6 +95,45 @@ public static class ReportBuilder
             ? "<li>Manual review with a screen reader: not included in this report.</li>"
             : $"<li>Manual review with a screen reader: {manual.ReviewedFlows} of {manual.Flows.Count} flows reviewed.</li>");
         html.AppendLine("</ul>");
+    }
+
+    /// <summary>
+    /// What the scan can and cannot say about the level it was run for. An automatic scan decides only some of the criteria, so a report that
+    /// said nothing about the others would let a reader take "no failures" for "conformant".
+    /// </summary>
+    private static void AppendCoverage(StringBuilder html, ScanResult scan)
+    {
+        html.AppendLine("<h2 id=\"coverage\">What this scan can and cannot tell you</h2>");
+        if (scan.Target is null)
+        {
+            html.AppendLine("<p>The rules were chosen one by one, so this report cannot say how much of a WCAG level they cover. A scan with no failures is not a certificate of conformance.</p>");
+            return;
+        }
+
+        var summary = WcagGuide.Summarize(scan.Target);
+        html.AppendLine($"<p>{E(scan.Target.ToString())} has {summary.OfficialCriteria} success criteria. "
+                        + $"The engine has at least one automatic rule for {summary.WithAutomaticRule} of the {summary.InGuide} that the manual test guide covers, "
+                        + $"and {summary.ByHandOnly} of them can only be checked by a person. "
+                        + "Even where a rule exists it usually checks only that something is there, for example that an image has alternative text, and not that it is good. "
+                        + "Conformance with a level cannot be claimed from this scan alone.</p>");
+
+        html.AppendLine("<table>");
+        html.AppendLine("<caption>Success criteria in scope, by how they can be checked</caption>");
+        html.AppendLine("<thead><tr><th scope=\"col\">How it can be checked</th><th scope=\"col\">Criteria</th><th scope=\"col\">Which ones</th></tr></thead>");
+        html.AppendLine("<tbody>");
+        foreach (var coverage in Coverage.All)
+        {
+            var group = summary.Criteria.Where(criterion => criterion.Coverage == coverage).ToList();
+            var which = group.Count == 0 ? "None." : string.Join("; ", group.Select(criterion => $"{criterion.Id} {criterion.Name}")) + ".";
+            html.AppendLine($"<tr><th scope=\"row\">{E(Coverage.Label(coverage))}</th><td>{group.Count}</td><td>{E(which)}</td></tr>");
+        }
+
+        html.AppendLine("</tbody>");
+        html.AppendLine("</table>");
+        if (summary.NotInGuide > 0)
+        {
+            html.AppendLine($"<p class=\"note\">{summary.NotInGuide} criteria of {E(scan.Target.ToString())} are not in the manual test guide yet (the AAA ones). The engine has only three AAA rules.</p>");
+        }
     }
 
     private static void AppendEstimate(StringBuilder html, Estimate estimate, RateCard card)

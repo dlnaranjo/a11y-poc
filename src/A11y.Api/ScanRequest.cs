@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using A11y.Core.Analysis;
 using A11y.Core.Estimation;
 using A11y.Core.Models;
 
@@ -17,6 +18,12 @@ public sealed class ScanRequest
     public List<PageSpec>? Pages { get; set; }
 
     public List<string>? Tags { get; set; }
+
+    /// <summary>
+    /// The WCAG version and level to check, for example 2.2 and AA (the default when nothing is said). The rules of that target are run, and
+    /// any "tags" are added on top (for example best-practice). Without a target, "tags" is the whole selection, as before.
+    /// </summary>
+    public TargetRequest? Target { get; set; }
 
     public RateCard? RateCard { get; set; }
 
@@ -88,6 +95,15 @@ public sealed class ScanRequest
             return "maxInstancesPerFinding must be between 1 and 50.";
         }
 
+        if (Target is not null)
+        {
+            var targetProblem = WcagTarget.Check(Target.Version, Target.Level);
+            if (targetProblem is not null)
+            {
+                return "target: " + targetProblem;
+            }
+        }
+
         var crawlProblem = Crawl?.Validate(options, Pages.Count);
         if (crawlProblem is not null)
         {
@@ -95,6 +111,14 @@ public sealed class ScanRequest
         }
 
         return RateCard is null ? null : ValidateRateCard(RateCard);
+    }
+
+    /// <summary>The WCAG version ("2.0", "2.1" or "2.2") and level ("A", "AA" or "AAA") to check.</summary>
+    public sealed class TargetRequest
+    {
+        public string? Version { get; set; }
+
+        public string? Level { get; set; }
     }
 
     /// <summary>What a client may say about following links. The rules that protect the scanned site are not here: they are always on.</summary>
@@ -201,7 +225,13 @@ public sealed class ScanRequest
             }
         }
 
-        if (Tags is not null)
+        if (Target is not null)
+        {
+            var target = WcagTarget.Create(Target.Version!, Target.Level!);
+            config.Target = target;
+            config.Tags = target.Tags.Concat(Tags ?? new List<string>()).Distinct(StringComparer.Ordinal).ToList();
+        }
+        else if (Tags is not null)
         {
             config.Tags = Tags;
         }

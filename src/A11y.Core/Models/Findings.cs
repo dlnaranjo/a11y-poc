@@ -52,7 +52,8 @@ public sealed record ScanResult(
     string? EngineVersion,
     IReadOnlyList<PageResult> Pages,
     IReadOnlyList<Finding> Findings,
-    IReadOnlyList<ReviewItem> NeedsReview);
+    IReadOnlyList<ReviewItem> NeedsReview,
+    A11y.Core.Analysis.WcagTarget? Target = null);
 
 // ---- What the scanner hands to the core, free of any browser or axe type, so the core can be tested without a browser ----
 

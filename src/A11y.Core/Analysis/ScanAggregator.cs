@@ -5,7 +5,8 @@ namespace A11y.Core.Analysis;
 /// <summary>Turns what each page reported into one result: the same rule on many pages becomes one finding.</summary>
 public static class ScanAggregator
 {
-    public static ScanResult Build(string name, DateTimeOffset startedAt, IReadOnlyList<string> tags, IReadOnlyList<PageScan> pages)
+    public static ScanResult Build(
+        string name, DateTimeOffset startedAt, IReadOnlyList<string> tags, IReadOnlyList<PageScan> pages, WcagTarget? target = null)
     {
         var pageResults = new List<PageResult>();
         var byRule = new Dictionary<string, (RawRule Rule, List<Instance> Instances)>(StringComparer.Ordinal);
@@ -59,7 +60,7 @@ public static class ScanAggregator
             .ToList();
 
         var engineVersion = pages.Select(page => page.EngineVersion).FirstOrDefault(version => !string.IsNullOrEmpty(version));
-        return new ScanResult(name, startedAt, tags, engineVersion, pageResults, findings, needsReview);
+        return new ScanResult(name, startedAt, tags, engineVersion, pageResults, findings, needsReview, target ?? WcagTarget.FromTags(tags));
     }
 
     private static Finding ToFinding(RawRule rule, List<Instance> instances) => new(

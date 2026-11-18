@@ -19,6 +19,7 @@ public static class UiAssets
         app.MapGet("/", (HttpContext http) => Serve(http, "index.html"));
         app.MapGet("/scan", (HttpContext http) => Serve(http, "scan.html"));
         app.MapGet("/manual", (HttpContext http) => Serve(http, "manual.html"));
+        app.MapGet("/guide", (HttpContext http) => Serve(http, "guide.html"));
         app.MapGet("/ui/{file}", (string file, HttpContext http) => Serve(http, file));
     }
 

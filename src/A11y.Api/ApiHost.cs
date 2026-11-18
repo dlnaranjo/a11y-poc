@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using A11y.Core.Analysis;
+using A11y.Core.Guide;
 using A11y.Core.Manual;
 using A11y.Core.Models;
 using A11y.Core.Reporting;
@@ -168,6 +170,17 @@ public static class ApiHost
             return Results.Json(new { signedIn = false });
         });
 
+        // How to test each criterion by hand, and how much of it the engine can decide. Nothing in it comes from a client.
+        app.MapGet("/api/guide", (HttpContext http) =>
+        {
+            var version = http.Request.Query["version"].FirstOrDefault() ?? WcagTarget.Default.Version;
+            var level = http.Request.Query["level"].FirstOrDefault() ?? WcagTarget.Default.Level;
+            var invalid = WcagTarget.Check(version, level);
+            return invalid is not null
+                ? Problem(StatusCodes.Status400BadRequest, invalid)
+                : Results.Json(GuideResponse(WcagGuide.Summarize(WcagTarget.Create(version, level))));
+        });
+
         app.MapGet("/api/scans", (ScanStore store) => Results.Json(store.List(50).Select(ToResponse).ToList()));
 
         app.MapPost("/api/scans", async (HttpContext http, ScanStore store, ScanQueue queue, CancellationToken cancellationToken) =>
@@ -291,6 +304,37 @@ public static class ApiHost
     }
 
     private static IResult Problem(int status, string message) => Results.Json(new { error = message }, statusCode: status);
+
+    private static object GuideResponse(GuideSummary summary) => new
+    {
+        target = new { version = summary.Target.Version, level = summary.Target.Level },
+        officialCriteria = summary.OfficialCriteria,
+        inGuide = summary.InGuide,
+        notInGuide = summary.NotInGuide,
+        withAutomaticRule = summary.WithAutomaticRule,
+        byHandOnly = summary.ByHandOnly,
+        byCoverage = summary.ByCoverage,
+        evidence = WcagGuide.Evidence,
+        criteria = summary.Criteria.Select(criterion => new
+        {
+            criterion.Id,
+            criterion.Name,
+            criterion.Level,
+            criterion.Since,
+            criterion.RemovedIn,
+            criterion.Principle,
+            criterion.Guideline,
+            criterion.Coverage,
+            CoverageLabel = Coverage.Label(criterion.Coverage),
+            Automatic = criterion.HasAutomaticRule,
+            criterion.Scope,
+            criterion.Intent,
+            criterion.HowToTest,
+            criterion.Tools,
+            criterion.PassWhen,
+            criterion.FailWhen,
+        }).ToList(),
+    };
 
     private static IResult NotFound() => Problem(StatusCodes.Status404NotFound, "There is no scan with that id.");
 

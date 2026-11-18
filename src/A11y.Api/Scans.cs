@@ -185,7 +185,7 @@ public sealed class ScanWorker : BackgroundService
         try
         {
             var pages = await _runner.RunAsync(job.Config, limit.Token);
-            var scan = ScanAggregator.Build(job.Config.Name, job.StartedAt.Value, job.Config.Tags, pages);
+            var scan = ScanAggregator.Build(job.Config.Name, job.StartedAt.Value, job.Config.Tags, pages, job.Config.Target);
             var files = OutputWriter.Write(scan, job.Manual, job.Config, job.Folder);
             job.Result = scan;
             job.Estimate = files.Estimate;

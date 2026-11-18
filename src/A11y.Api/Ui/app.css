@@ -381,3 +381,10 @@ dl.facts dd {
     margin-bottom: 0.5rem;
   }
 }
+
+/* The manual test guide: one block per criterion, separated by a line so a long page can be scanned by eye as well as by heading. */
+.criterion {
+  border-top: 2px solid var(--line);
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
+}

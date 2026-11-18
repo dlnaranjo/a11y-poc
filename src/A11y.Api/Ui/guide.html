@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual test guide - a11y-poc</title>
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <p class="brand">a11y-poc</p>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="/">Scans</a></li>
+      <li><a href="/guide" aria-current="page">Manual test guide</a></li>
+      <li><button type="button" id="sign-out" hidden>Sign out</button></li>
+    </ul>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <h1 id="guide-title" tabindex="-1">Manual test guide</h1>
+  <p class="lead">How to check each WCAG success criterion by hand, with a screen reader, the keyboard and a few simple tools. An automatic scan decides only part of the criteria; this guide is the rest.</p>
+  <p id="guide-error" class="error" role="alert" hidden></p>
+
+  <section aria-labelledby="choose-title">
+    <h2 id="choose-title">What to show</h2>
+    <div class="field">
+      <label for="guide-version">WCAG version</label>
+      <select id="guide-version">
+        <option value="2.0">2.0</option>
+        <option value="2.1">2.1</option>
+        <option value="2.2" selected>2.2</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="guide-level">Conformance level</label>
+      <select id="guide-level">
+        <option value="A">A</option>
+        <option value="AA" selected>AA</option>
+        <option value="AAA">AAA</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="guide-filter">Criteria</label>
+      <select id="guide-filter">
+        <option value="all" selected>All of them</option>
+        <option value="manual">Only the ones with no automatic rule</option>
+        <option value="automatic">Only the ones that have an automatic rule</option>
+      </select>
+    </div>
+  </section>
+
+  <section id="coverage" aria-labelledby="coverage-title" hidden>
+    <h2 id="coverage-title">What the engine can and cannot do</h2>
+    <p id="coverage-summary"></p>
+    <ul id="coverage-list"></ul>
+    <p id="aaa-note" class="note" hidden></p>
+    <p class="note">An automatic rule is not a guarantee. Even for a criterion that has rules, the engine usually checks only that something exists (for example, that an image has alternative text), never that it is good. A scan with no failures is not a certificate of conformance.</p>
+  </section>
+
+  <section id="evidence-section" aria-labelledby="evidence-title" hidden>
+    <h2 id="evidence-title">What to write down for every failure</h2>
+    <p id="evidence"></p>
+    <p>Mark every criterion as passed, failed, not applicable or not tested. A criterion that was not tested must stay visible as not tested: it is never left out and never counted as passed.</p>
+  </section>
+
+  <section aria-labelledby="criteria-title">
+    <h2 id="criteria-title">Criteria</h2>
+    <p id="criteria-count">Loading the guide.</p>
+    <div id="criteria"></div>
+  </section>
+
+  <div id="status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+</main>
+<script src="/ui/app.js"></script>
+<script src="/ui/guide.js"></script>
+</body>
+</html>

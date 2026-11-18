@@ -1,0 +1,697 @@
+{
+  "note": "How to test each WCAG success criterion at levels A and AA, by hand. Written for a tester who uses a screen reader. The coverage field says how much of the criterion the automatic engine (axe-core) can decide: engine, partial, exploration, judgment or multipage. The AAA criteria are not written yet.",
+  "criteria": [
+    {
+      "id": "1.1.1", "name": "Non-text Content", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Everything that is not text (images, icons, charts, controls, CAPTCHAs) has a text alternative that serves the same purpose.",
+      "howToTest": [
+        "With the screen reader, move through the page one element at a time and listen to every image, icon button, chart and image link.",
+        "For each informative image ask: if I could not see it, would what I heard give me the same information or let me do the same thing?",
+        "Decorative images (borders, flourishes) must be silent: the reader must skip them and never read a file name.",
+        "Complex images (charts, diagrams, maps) need a short alternative plus a longer description or a data table nearby.",
+        "Check image buttons, icon-only buttons and CAPTCHAs: each needs a name, and a CAPTCHA needs an alternative that does not rely on a single sense."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Browser developer tools"],
+      "passWhen": "Every non-text item is announced with text that does the same job, or is ignored because it is decoration.",
+      "failWhen": "An informative image is silent, is announced by its file name, or has text that does not carry its meaning, such as 'image' or 'chart.png'."
+    },
+    {
+      "id": "1.2.1", "name": "Audio-only and Video-only (Prerecorded)", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Recordings that are only sound, or only moving pictures, have an alternative that gives the same information.",
+      "howToTest": [
+        "Find every audio-only item (a podcast, a recorded message) and every video-only item (an animation without sound).",
+        "Audio-only: a transcript must exist that has all the spoken words and the sounds that matter.",
+        "Video-only: a transcript, or an audio track, must describe what happens on the screen.",
+        "Play the media and read the alternative side by side: it must hold the same information, not a summary."
+      ],
+      "tools": ["Media player", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Each recording has a text or audio alternative with the same information.",
+      "failWhen": "A recording has no alternative, or the alternative leaves out information that the recording has."
+    },
+    {
+      "id": "1.2.2", "name": "Captions (Prerecorded)", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Prerecorded videos with sound have captions, so people who cannot hear them can follow them.",
+      "howToTest": [
+        "Play every video that has sound, with the sound on and the captions turned on.",
+        "Captions must give the dialogue and the sounds that matter (a doorbell, laughter, music that carries meaning).",
+        "Check they are in sync and accurate: speaker names, no missing sentences, no wrong words.",
+        "Check that the caption button of the player can be reached with the keyboard and is announced by the screen reader."
+      ],
+      "tools": ["Media player", "Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Captions exist, are accurate and in sync, and can be turned on without a mouse.",
+      "failWhen": "A video with sound has no captions, or the captions are wrong, late, or incomplete."
+    },
+    {
+      "id": "1.2.3", "name": "Audio Description or Media Alternative (Prerecorded)", "level": "A", "since": "2.0", "coverage": "judgment", "scope": "page",
+      "intent": "When a video shows important things that are not said, people who cannot see it get that information as audio description or as a full text version.",
+      "howToTest": [
+        "Find prerecorded videos where important information is only visual: text on the screen, actions, changes of scene.",
+        "Check that there is audio description, or a text version that has both what is said and what is seen.",
+        "Listen without looking: do you still understand what happened?"
+      ],
+      "tools": ["Media player", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Everything important that is visual can be learned through audio description or the text alternative.",
+      "failWhen": "A video depends on what is seen and offers neither description nor a text alternative."
+    },
+    {
+      "id": "1.2.4", "name": "Captions (Live)", "level": "AA", "since": "2.0", "coverage": "judgment", "scope": "page",
+      "intent": "Live broadcasts with sound have live captions.",
+      "howToTest": [
+        "Find live broadcasts with audio: webinars, streams, live events.",
+        "During a real or test broadcast, check that live captions are offered and are reasonably accurate and in sync.",
+        "Check how the viewer turns them on, and that the control works with the keyboard and the screen reader."
+      ],
+      "tools": ["Media player", "Keyboard only"],
+      "passWhen": "Live captions are available during the broadcast and can be turned on without a mouse.",
+      "failWhen": "A live broadcast has no captions, or the captions are so wrong or late that they cannot be followed."
+    },
+    {
+      "id": "1.2.5", "name": "Audio Description (Prerecorded)", "level": "AA", "since": "2.0", "coverage": "judgment", "scope": "page",
+      "intent": "Prerecorded videos have audio description for what is shown and not said.",
+      "howToTest": [
+        "For videos with important visual information, play them and check that a track with audio description exists.",
+        "Listen with your eyes closed: the description must cover actions, changes of scene and on-screen text that is not spoken.",
+        "Check that the control to switch the description on works with the keyboard and is announced."
+      ],
+      "tools": ["Media player", "Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "The audio description covers what matters and can be switched on without a mouse.",
+      "failWhen": "A video that needs description has none, or the description misses what is important."
+    },
+    {
+      "id": "1.3.1", "name": "Info and Relationships", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "The structure that you see (headings, lists, tables, groups of fields) is also in the code, so assistive technology can announce it.",
+      "howToTest": [
+        "With the screen reader, list the headings, landmarks, lists and tables and check that they match what you see: a visual heading is a real heading and a visual list is a real list.",
+        "Tables: move cell by cell. The reader must announce the row and column headers. Data tables need header cells, and layout tables must not pretend to be data tables.",
+        "Forms: every field announces its label, and groups of related fields (radio buttons) announce the name of the group.",
+        "Look for information carried only by appearance (bold, indentation, position, colour) that the reader does not say.",
+        "View the page without styles (developer tools or a style-off extension): the order and structure must still make sense."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Browser developer tools"],
+      "passWhen": "The structure announced by the screen reader is the same as the structure seen on the screen.",
+      "failWhen": "Something that looks like a heading, list, table or group is just styled text, or real structure is used for layout."
+    },
+    {
+      "id": "1.3.2", "name": "Meaningful Sequence", "level": "A", "since": "2.0", "coverage": "judgment", "scope": "page",
+      "intent": "When the order of the content changes its meaning, the order in the code is the right one.",
+      "howToTest": [
+        "Read the whole page with the reading cursor of the screen reader (down arrow) from top to bottom.",
+        "Compare the spoken order with the visual order: does the content still make sense?",
+        "Pay attention to columns, sidebars, pop-ups and content positioned with CSS that sits in a different place in the code.",
+        "Do not confuse this with the tab order (2.4.3): here you check the reading order."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)"],
+      "passWhen": "The page is understood in the order that the screen reader reads it.",
+      "failWhen": "The reading order scrambles the meaning, for example a table of prices read column by column without their labels."
+    },
+    {
+      "id": "1.3.3", "name": "Sensory Characteristics", "level": "A", "since": "2.0", "coverage": "judgment", "scope": "page",
+      "intent": "Instructions do not rely only on shape, colour, size, position or sound.",
+      "howToTest": [
+        "Read every instruction on the page, especially in forms, tutorials and error messages.",
+        "Flag instructions that rely on one sensory cue only: 'click the green button', 'see the box on the right', 'press the round icon'.",
+        "Check that each one also names the control or its text."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)"],
+      "passWhen": "Every instruction can be followed by someone who cannot see the colour, shape or position.",
+      "failWhen": "An instruction only works if you can see its colour, shape or position."
+    },
+    {
+      "id": "1.3.4", "name": "Orientation", "level": "AA", "since": "2.1", "coverage": "engine", "scope": "page",
+      "intent": "The content works in portrait and in landscape, unless one orientation is essential.",
+      "howToTest": [
+        "Open the page on a phone or tablet, or emulate one, and rotate it between portrait and landscape.",
+        "Content and functions must work in both. Only an essential case may lock the orientation (a piano app, a bank cheque deposit).",
+        "Check there is no message such as 'please rotate your device'."
+      ],
+      "tools": ["A phone or tablet (TalkBack or VoiceOver)", "Browser developer tools"],
+      "passWhen": "The page is fully usable in both orientations.",
+      "failWhen": "The page forces one orientation without an essential reason."
+    },
+    {
+      "id": "1.3.5", "name": "Identify Input Purpose", "level": "AA", "since": "2.1", "coverage": "partial", "scope": "page",
+      "intent": "Fields that ask for information about the user say what they are for, so the browser can fill them in and the interface can be adapted.",
+      "howToTest": [
+        "List the fields that ask about the user: name, email, address, phone, card, birthday, user name.",
+        "Inspect each one: it must have the matching autocomplete value (given-name, email, street-address, tel, cc-number, bday...).",
+        "Try the browser's autofill: it should offer the right data in the right field."
+      ],
+      "tools": ["Browser developer tools"],
+      "passWhen": "Every field about the user has the right autocomplete value and autofill works.",
+      "failWhen": "A field about the user has no autocomplete value or a wrong one."
+    },
+    {
+      "id": "1.4.1", "name": "Use of Color", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Colour is never the only way to show something: an error, a required field, a link, a state, a chart series.",
+      "howToTest": [
+        "Find every place where colour carries meaning: required fields, errors, links in text, status, the selected item, charts.",
+        "Switch to greyscale or a colour blindness simulation (developer tools, Rendering tab) and check that the meaning survives.",
+        "Links inside a paragraph need an underline or another cue besides colour.",
+        "Charts need patterns, labels or direct values, not only colours."
+      ],
+      "tools": ["Colour blindness simulation (developer tools, Rendering tab)", "Browser developer tools"],
+      "passWhen": "In greyscale every state, error and link can still be told apart.",
+      "failWhen": "Something is understood only by its colour."
+    },
+    {
+      "id": "1.4.2", "name": "Audio Control", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Sound that starts by itself and lasts more than three seconds can be paused, stopped or turned down.",
+      "howToTest": [
+        "Load the page and listen: does any sound play by itself for more than three seconds?",
+        "If it does, there must be a way to pause or stop it, or to change its volume independently of the system volume.",
+        "Check that the control is near the top and works with the keyboard and the screen reader. Sound over the screen reader makes the page unusable for its user."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Keyboard only"],
+      "passWhen": "Nothing plays by itself for long, or it can be stopped easily.",
+      "failWhen": "Sound plays by itself for more than three seconds and cannot be stopped."
+    },
+    {
+      "id": "1.4.3", "name": "Contrast (Minimum)", "level": "AA", "since": "2.0", "coverage": "engine", "scope": "page",
+      "intent": "Text can be read against its background by people with low vision or poor screens.",
+      "howToTest": [
+        "Run the automatic scan first: it checks text on plain backgrounds.",
+        "Check by hand what it cannot: text over images, gradients and video, and text that is part of an image.",
+        "Measure with a contrast tool: normal text needs 4.5 to 1, and large text (24 px, or 18.66 px in bold) needs 3 to 1.",
+        "Measure every state of the text: hover, focus, selected, visited, and dark mode if the site has one.",
+        "Disabled controls and logos are exempt. Placeholder text is not exempt."
+      ],
+      "tools": ["Contrast checker (Colour Contrast Analyser)", "Browser developer tools"],
+      "passWhen": "All text meets the ratio in every state, including the text the engine marked 'needs review'.",
+      "failWhen": "Any text is below 4.5 to 1 (or 3 to 1 for large text) in any state."
+    },
+    {
+      "id": "1.4.4", "name": "Resize Text", "level": "AA", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Text can be enlarged up to 200 percent without losing content or function.",
+      "howToTest": [
+        "Zoom the browser to 200 percent in a window about 1280 px wide, with text-only zoom if the browser has it.",
+        "All text, controls and functions must still be there and usable: nothing cut off, overlapped or hidden.",
+        "Check that the page does not block zoom (a viewport tag with user-scalable=no, or maximum-scale below 2).",
+        "Repeat on a phone browser: pinch zoom must work."
+      ],
+      "tools": ["Browser zoom and window resize", "A phone or tablet (TalkBack or VoiceOver)"],
+      "passWhen": "At 200 percent everything is still readable and usable.",
+      "failWhen": "Content is cut off or lost at 200 percent, or the page prevents zooming."
+    },
+    {
+      "id": "1.4.5", "name": "Images of Text", "level": "AA", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "Real text is used instead of pictures of text, so it can be resized, recoloured and read by software.",
+      "howToTest": [
+        "Look for text that is part of an image: banners, buttons, menu items, headings.",
+        "Try to select the words with the mouse: if you cannot, and it is not a logo, it is probably an image of text.",
+        "Inspect the element: an image whose picture contains words.",
+        "Passes when real text is used, or when the image is essential (a logo) or its look can be customised."
+      ],
+      "tools": ["Browser developer tools"],
+      "passWhen": "Text is real text, apart from logos and essential images.",
+      "failWhen": "Menus, buttons or headings are pictures of words."
+    },
+    {
+      "id": "1.4.10", "name": "Reflow", "level": "AA", "since": "2.1", "coverage": "exploration", "scope": "page",
+      "intent": "At high zoom the content fits in one column without scrolling sideways, which people with low vision rely on.",
+      "howToTest": [
+        "Set the browser window to 1280 px wide and zoom to 400 percent (the same as 320 CSS px), or emulate a 320 px wide device.",
+        "Scroll: the content must flow in one column with vertical scrolling only.",
+        "No sideways scrolling, no content lost, no function lost.",
+        "Content that needs two dimensions to be understood may scroll both ways: maps, data tables, charts, toolbars, games."
+      ],
+      "tools": ["Browser zoom and window resize", "Browser developer tools"],
+      "passWhen": "At 320 CSS px the page is one column and loses nothing.",
+      "failWhen": "At 320 CSS px the page scrolls sideways, or content or functions are cut or lost."
+    },
+    {
+      "id": "1.4.11", "name": "Non-text Contrast", "level": "AA", "since": "2.1", "coverage": "exploration", "scope": "page",
+      "intent": "The parts of controls and the graphics needed to understand the page can be seen against their surroundings.",
+      "howToTest": [
+        "List the interface components (buttons, text fields, checkboxes, tabs, sliders) and the graphics needed to understand the content (icons, chart lines).",
+        "Measure the contrast of the parts that identify a component, such as the border of a text field, the outline of a checkbox or an icon, against the colours next to it: 3 to 1 minimum.",
+        "Measure every state that changes the look: focus, hover, selected, error.",
+        "A control already identified by its text does not need a visible border."
+      ],
+      "tools": ["Contrast checker (Colour Contrast Analyser)", "Browser developer tools"],
+      "passWhen": "Every component and needed graphic reaches 3 to 1 in every state.",
+      "failWhen": "A field border, a checkbox, an icon or a focus indicator is below 3 to 1."
+    },
+    {
+      "id": "1.4.12", "name": "Text Spacing", "level": "AA", "since": "2.1", "coverage": "partial", "scope": "page",
+      "intent": "People who need wider spacing can apply it without the page breaking.",
+      "howToTest": [
+        "Apply a text spacing bookmarklet or style: line height 1.5 times the font size, paragraph spacing 2 times, letter spacing 0.12 times and word spacing 0.16 times.",
+        "No text may be cut off, overlap or disappear, and no function may be lost.",
+        "Check buttons, menus, cards and fixed-height boxes first: they are where text gets clipped."
+      ],
+      "tools": ["Text spacing bookmarklet", "Browser developer tools"],
+      "passWhen": "With the spacing applied nothing is clipped, overlapped or lost.",
+      "failWhen": "Text is cut off, overlaps or disappears with the spacing applied."
+    },
+    {
+      "id": "1.4.13", "name": "Content on Hover or Focus", "level": "AA", "since": "2.1", "coverage": "exploration", "scope": "page",
+      "intent": "Pop-ups that appear on hover or focus can be dismissed, reached and kept, so they do not trap or hide content.",
+      "howToTest": [
+        "Find content that appears when the pointer hovers or the keyboard focuses an element: tooltips, submenus, popovers.",
+        "Dismissible: you can close it without moving the pointer or the focus, normally with Escape.",
+        "Hoverable: you can move the pointer onto the new content and it does not disappear.",
+        "Persistent: it stays until you dismiss it, move away, or the information is no longer valid.",
+        "Check the same with the keyboard and with the screen reader."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Hover and focus content can be dismissed, hovered and stays until dismissed.",
+      "failWhen": "A tooltip or submenu disappears when you move onto it, cannot be closed with Escape, or covers other content you need."
+    },
+    {
+      "id": "2.1.1", "name": "Keyboard", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Everything that can be done with a mouse can be done with the keyboard.",
+      "howToTest": [
+        "Put the mouse away. Use Tab, Shift+Tab, Enter, Space, the arrow keys and Escape to do everything on the page.",
+        "Every link, button, field and custom widget must be reachable and work.",
+        "Look for things that only answer to the mouse: menus on hover, drag, double click, click handlers on elements that are not buttons.",
+        "Test menus, tabs, sliders, date pickers, carousels and dialogs with the keys their pattern expects, such as arrow keys inside a widget."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Every function is reachable and can be operated with the keyboard alone.",
+      "failWhen": "Something can only be done with the mouse or a touch gesture."
+    },
+    {
+      "id": "2.1.2", "name": "No Keyboard Trap", "level": "A", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "Keyboard focus can always be moved away from any part of the page.",
+      "howToTest": [
+        "Tab forward through the whole page and into every widget, then Shift+Tab backwards.",
+        "At each place, check that you can leave with the keyboard (Tab, Escape, or the keys the page says).",
+        "A dialog may keep the focus inside while it is open, as long as Escape or a visible button closes it and gives the focus back.",
+        "Check embedded content: videos, maps, rich text editors, frames."
+      ],
+      "tools": ["Keyboard only"],
+      "passWhen": "You can leave every element with the keyboard.",
+      "failWhen": "The focus gets stuck in an element and you cannot leave with the keyboard."
+    },
+    {
+      "id": "2.1.4", "name": "Character Key Shortcuts", "level": "A", "since": "2.1", "coverage": "exploration", "scope": "page",
+      "intent": "Single-key shortcuts do not fire by accident, for example while someone dictates text by voice.",
+      "howToTest": [
+        "Find out whether the page has shortcuts made of one letter, digit or symbol: look in the help, the menus and the documentation.",
+        "If it does, check that you can turn them off, remap them, or that they only work when the relevant control has focus.",
+        "If you have speech recognition software, dictate a word: it must not trigger actions."
+      ],
+      "tools": ["Keyboard only"],
+      "passWhen": "There are no single-key shortcuts, or they can be turned off, remapped, or only work with focus.",
+      "failWhen": "A single character key triggers an action anywhere on the page and cannot be changed."
+    },
+    {
+      "id": "2.2.1", "name": "Timing Adjustable", "level": "A", "since": "2.0", "coverage": "partial", "scope": "flow",
+      "intent": "When there is a time limit, the user can turn it off, extend it or adjust it.",
+      "howToTest": [
+        "Look for time limits: session timeouts, countdowns, expiring forms, content that advances by itself.",
+        "For each one check that the user can turn it off, adjust it to at least ten times the default, or is warned at least 20 seconds before it ends and can extend it with a simple action.",
+        "Exceptions: real-time events such as auctions, limits that are essential, and limits longer than 20 hours."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Every time limit can be turned off, adjusted or extended, or is an exception.",
+      "failWhen": "A time limit ends the session or the task with no warning and no way to extend it."
+    },
+    {
+      "id": "2.2.2", "name": "Pause, Stop, Hide", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Content that moves, blinks, scrolls or updates by itself can be paused, stopped or hidden.",
+      "howToTest": [
+        "Look for anything that moves, blinks, scrolls or updates by itself for more than five seconds: carousels, tickers, animated backgrounds, live feeds.",
+        "There must be a control to pause, stop or hide it, reachable with the keyboard and announced by the screen reader.",
+        "For content that updates by itself (scores, chat), check that the updates can be paused or controlled."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Everything that moves for more than five seconds has an accessible control to stop it.",
+      "failWhen": "Something moves, blinks or updates by itself for more than five seconds and cannot be stopped."
+    },
+    {
+      "id": "2.3.1", "name": "Three Flashes or Below Threshold", "level": "A", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "Nothing flashes fast enough to trigger seizures.",
+      "howToTest": [
+        "Look for flashing content: videos, animations, GIFs, banners.",
+        "Nothing may flash more than three times in any one second, unless the flash is below the general and red flash thresholds.",
+        "If in doubt, run the content through a flash analysis tool and, if it fails, remove it."
+      ],
+      "tools": ["Flash analysis tool (PEAT)", "Media player"],
+      "passWhen": "Nothing flashes more than three times a second, or the flashes are below the thresholds.",
+      "failWhen": "Content flashes more than three times a second above the thresholds."
+    },
+    {
+      "id": "2.4.1", "name": "Bypass Blocks", "level": "A", "since": "2.0", "coverage": "engine", "scope": "page",
+      "intent": "Keyboard and screen reader users can skip the blocks that repeat on every page, such as the menu.",
+      "howToTest": [
+        "Load the page and press Tab once: a link such as 'Skip to main content' should appear and work.",
+        "Or check that landmarks (main, navigation, header, footer) exist, so the screen reader can jump between them.",
+        "Activate the skip link and check that the focus really moves to the main content, not only the scroll position.",
+        "Check it on pages that have repeated blocks, not only on the home page."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "There is a working skip link, or the page has landmarks and headings that allow jumping to the main content.",
+      "failWhen": "Repeated blocks can only be crossed by tabbing through all of them."
+    },
+    {
+      "id": "2.4.2", "name": "Page Titled", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Every page has a title that says what it is, which is the first thing a screen reader announces.",
+      "howToTest": [
+        "For each page, read the title in the browser tab or with the title command of the screen reader (Insert+T in JAWS).",
+        "It must describe the topic or purpose of the page and be different from the titles of other pages.",
+        "In single page applications the title must change when the view changes."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)"],
+      "passWhen": "Each page title describes the page and is unique.",
+      "failWhen": "The title is missing, generic ('Untitled', the site name only) or the same on every page."
+    },
+    {
+      "id": "2.4.3", "name": "Focus Order", "level": "A", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "The order in which the focus moves makes sense and keeps the meaning of the page.",
+      "howToTest": [
+        "Press Tab through the page and watch where the focus goes.",
+        "The order must follow the meaning and the visual flow: usually top to bottom and left to right (reversed in right-to-left languages).",
+        "Open a dialog or a menu: the focus must move into it, and return to the control that opened it when it closes.",
+        "Watch dynamic content: new content must be reachable at a logical place."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "The focus moves in a logical order, into and back out of dialogs and menus.",
+      "failWhen": "The focus jumps around the page, goes behind a dialog, or is lost after an action."
+    },
+    {
+      "id": "2.4.4", "name": "Link Purpose (In Context)", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "The purpose of each link can be known from its text, or from the text around it.",
+      "howToTest": [
+        "Open the links list of the screen reader (Insert+F7 in JAWS) and read all the link names.",
+        "The purpose of each link must be clear from its text or from the sentence, paragraph, list item or table cell it is in.",
+        "Be suspicious of 'click here' and 'read more' repeated many times: they need extra text, visible or hidden, or an accessible name that starts with the visible text.",
+        "Check that links with the same name go to the same place."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)"],
+      "passWhen": "Every link says where it goes, alone or with its context.",
+      "failWhen": "Several links are called 'click here' or 'more' and nothing tells them apart."
+    },
+    {
+      "id": "2.4.5", "name": "Multiple Ways", "level": "AA", "since": "2.0", "coverage": "multipage", "scope": "site",
+      "intent": "A page can be found in more than one way, so people who cannot use one way can use another.",
+      "howToTest": [
+        "Leaving out pages that are a step in a process, check that there are at least two ways to reach each page: a site map, a search, a menu, links between related pages, a table of contents.",
+        "Pick three or four different pages and try to find each one by each way. Note which fail."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Every page can be reached by at least two different ways.",
+      "failWhen": "Some pages can only be reached by one way."
+    },
+    {
+      "id": "2.4.6", "name": "Headings and Labels", "level": "AA", "since": "2.0", "coverage": "judgment", "scope": "page",
+      "intent": "Headings and labels describe their topic or purpose.",
+      "howToTest": [
+        "List the headings (H in JAWS) and the form labels with the screen reader.",
+        "Each one must describe the topic or purpose of the content it introduces.",
+        "Look for vague ('Details'), duplicated or empty headings and labels that do not say what to type."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)"],
+      "passWhen": "Headings and labels are clear and describe what follows.",
+      "failWhen": "Headings or labels are vague, repeated, empty or misleading."
+    },
+    {
+      "id": "2.4.7", "name": "Focus Visible", "level": "AA", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "People who use the keyboard can see where the focus is.",
+      "howToTest": [
+        "Tab through every control on the page and look at the screen.",
+        "Each focused element must show a visible indicator in every state and every theme.",
+        "Look for places where the browser outline was removed with CSS and replaced with nothing.",
+        "Check the indicator against its background: it should be clearly visible (see also 1.4.11)."
+      ],
+      "tools": ["Keyboard only", "Browser developer tools"],
+      "passWhen": "Every focused element shows a visible indicator.",
+      "failWhen": "The focus is invisible on some element or state."
+    },
+    {
+      "id": "2.4.11", "name": "Focus Not Obscured (Minimum)", "level": "AA", "since": "2.2", "coverage": "exploration", "scope": "page",
+      "intent": "A control that has the focus is not completely hidden behind something the page adds, such as a sticky header.",
+      "howToTest": [
+        "Tab through the page with sticky headers, footers, cookie banners and chat widgets showing.",
+        "The focused element must not be completely hidden behind them: some part of it must stay visible.",
+        "Test with a small window height and at 200 percent zoom, where overlays cover more.",
+        "Test dialogs that grow with their content."
+      ],
+      "tools": ["Keyboard only", "Browser zoom and window resize"],
+      "passWhen": "The focused element is always at least partly visible.",
+      "failWhen": "A sticky element completely hides the element that has the focus."
+    },
+    {
+      "id": "2.5.1", "name": "Pointer Gestures", "level": "A", "since": "2.1", "coverage": "exploration", "scope": "page",
+      "intent": "Functions that need a complex gesture can also be done with a single tap or click.",
+      "howToTest": [
+        "Find functions that need several fingers (pinch, two-finger scroll) or a path (swipe, drawing).",
+        "Each one must also be possible with a single pointer and no path: buttons to zoom, arrows for a carousel.",
+        "Test on a touch device or a touch emulator."
+      ],
+      "tools": ["A phone or tablet (TalkBack or VoiceOver)", "Browser developer tools"],
+      "passWhen": "Every gesture has a single pointer alternative.",
+      "failWhen": "A function can only be done with a multi-finger or path gesture."
+    },
+    {
+      "id": "2.5.2", "name": "Pointer Cancellation", "level": "A", "since": "2.1", "coverage": "exploration", "scope": "page",
+      "intent": "A tap or click does not fire by accident: the person can move away before releasing.",
+      "howToTest": [
+        "For single-pointer actions, press and hold on a control, then move off it and release.",
+        "The action must not fire on the press. It must fire on release, with a way to abort (move away) or undo.",
+        "Exceptions: when firing on the press is essential, such as a piano key or a game."
+      ],
+      "tools": ["A phone or tablet (TalkBack or VoiceOver)", "Browser developer tools"],
+      "passWhen": "Actions fire on release and can be aborted or undone.",
+      "failWhen": "An action fires on the press with no way to cancel."
+    },
+    {
+      "id": "2.5.3", "name": "Label in Name", "level": "A", "since": "2.1", "coverage": "engine", "scope": "page",
+      "intent": "The accessible name of a control contains its visible text, so voice control users can say what they see.",
+      "howToTest": [
+        "For each control with a visible text label, compare the visible text with its accessible name (inspect the accessibility tree, or listen with the screen reader).",
+        "The accessible name must contain the visible text, ideally at the start.",
+        "If you have speech control software, say the visible label: the control must activate."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Browser developer tools"],
+      "passWhen": "The accessible name contains the visible text of every control.",
+      "failWhen": "The visible text is 'Search' and the accessible name is 'Find products', or the name has nothing of the visible text."
+    },
+    {
+      "id": "2.5.4", "name": "Motion Actuation", "level": "A", "since": "2.1", "coverage": "judgment", "scope": "page",
+      "intent": "Functions triggered by moving the device or the body can also be done with a normal control, and the motion can be turned off.",
+      "howToTest": [
+        "Find functions triggered by moving the device (shake to undo) or the body (tilt, camera gestures).",
+        "Each one must also be possible with a normal control, and the motion trigger must be possible to disable.",
+        "Exception: when the motion is essential to the function."
+      ],
+      "tools": ["A phone or tablet (TalkBack or VoiceOver)"],
+      "passWhen": "Every motion function has a normal control and can be disabled.",
+      "failWhen": "A function can only be done by moving the device."
+    },
+    {
+      "id": "2.5.7", "name": "Dragging Movements", "level": "AA", "since": "2.2", "coverage": "exploration", "scope": "page",
+      "intent": "Anything that is done by dragging can also be done with a single tap or click.",
+      "howToTest": [
+        "Find functions that use dragging: sliders, reordering lists, drag and drop, maps, file upload areas.",
+        "Each one must also work without dragging: buttons to move an item, a field to type a value, a button to choose a file.",
+        "Test with the keyboard and with a single tap on a touch device."
+      ],
+      "tools": ["Keyboard only", "A phone or tablet (TalkBack or VoiceOver)"],
+      "passWhen": "Every dragging function has a single pointer or keyboard alternative.",
+      "failWhen": "A function can only be done by dragging."
+    },
+    {
+      "id": "2.5.8", "name": "Target Size (Minimum)", "level": "AA", "since": "2.2", "coverage": "engine", "scope": "page",
+      "intent": "Clickable and tappable targets are big enough, or have enough space around them, to hit without errors.",
+      "howToTest": [
+        "Run the automatic scan: it measures targets.",
+        "On a phone or tablet, try the small controls: icon buttons, close buttons, links in lists and footers.",
+        "A target should be at least 24 by 24 CSS px, or have enough space around it so a 24 px circle centred on it does not touch another target.",
+        "Exceptions: links inside a sentence, targets whose size is set by the browser, and essential cases."
+      ],
+      "tools": ["A phone or tablet (TalkBack or VoiceOver)", "Browser developer tools"],
+      "passWhen": "Every target is at least 24 by 24 CSS px or has the spacing, or is an exception.",
+      "failWhen": "Small targets are packed so close together that they are easy to hit by mistake."
+    },
+    {
+      "id": "3.1.1", "name": "Language of Page", "level": "A", "since": "2.0", "coverage": "engine", "scope": "page",
+      "intent": "The language of the page is stated, so the screen reader uses the right voice and pronunciation.",
+      "howToTest": [
+        "Inspect the html element: the lang attribute must exist and be the language of the main content (es, en, es-ES).",
+        "With JAWS, listen to the page: the voice must match the language. A Spanish page read with an English voice has the wrong lang."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Browser developer tools"],
+      "passWhen": "The page has the right lang and the screen reader uses the right voice.",
+      "failWhen": "The lang is missing, invalid or not the language of the content."
+    },
+    {
+      "id": "3.1.2", "name": "Language of Parts", "level": "AA", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Passages in another language are marked, so the screen reader switches pronunciation.",
+      "howToTest": [
+        "Find passages, names and phrases in a different language from the page.",
+        "Each one should have its own lang attribute so the screen reader switches.",
+        "Exceptions: proper names, technical terms and words that have become part of the surrounding language."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Browser developer tools"],
+      "passWhen": "Passages in another language are marked and read with the right pronunciation.",
+      "failWhen": "A whole sentence in another language is read with the page voice and sounds unintelligible."
+    },
+    {
+      "id": "3.2.1", "name": "On Focus", "level": "A", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "Moving the focus onto a control does not change the page by itself.",
+      "howToTest": [
+        "Tab through every control.",
+        "Moving the focus onto a control must not change the context by itself: no new window, no form submission, no jump to another page, no focus moved somewhere else.",
+        "Watch select menus, tab widgets and custom widgets."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Focusing never changes the context.",
+      "failWhen": "Reaching a control with Tab opens a window, submits a form or moves you elsewhere."
+    },
+    {
+      "id": "3.2.2", "name": "On Input", "level": "A", "since": "2.0", "coverage": "exploration", "scope": "page",
+      "intent": "Changing the value of a control does not change the page unless the person was told.",
+      "howToTest": [
+        "Change the value of each control: type, choose an option, tick a box.",
+        "Changing a value must not change the context unless the user was warned before using the control.",
+        "A typical failure: a select that goes to another page as soon as an option is chosen, with no button."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Changing a value only changes the context when the user was warned or presses a button.",
+      "failWhen": "Choosing an option or typing triggers navigation or submission without warning."
+    },
+    {
+      "id": "3.2.3", "name": "Consistent Navigation", "level": "AA", "since": "2.0", "coverage": "multipage", "scope": "site",
+      "intent": "Navigation that repeats on several pages is in the same order every time.",
+      "howToTest": [
+        "Open at least four different pages and compare the repeated navigation: main menu, footer links, search.",
+        "The items must appear in the same relative order on every page."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Keyboard only"],
+      "passWhen": "The repeated navigation has the same order on every page.",
+      "failWhen": "The menu items change order between pages."
+    },
+    {
+      "id": "3.2.4", "name": "Consistent Identification", "level": "AA", "since": "2.0", "coverage": "multipage", "scope": "site",
+      "intent": "Components that do the same thing are named the same way everywhere.",
+      "howToTest": [
+        "Find components with the same function on several pages: search, print, sign in, 'next', icon buttons.",
+        "They must carry the same name and the same text alternative everywhere."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Browser developer tools"],
+      "passWhen": "The same function has the same name on every page.",
+      "failWhen": "The same function is called 'Search' on one page and 'Find' on another."
+    },
+    {
+      "id": "3.2.6", "name": "Consistent Help", "level": "A", "since": "2.2", "coverage": "multipage", "scope": "site",
+      "intent": "When a site offers help, it is in the same place on every page.",
+      "howToTest": [
+        "Check whether the site offers help: contact details, a help page, a chat, a self-help option, a way to reach a person.",
+        "If several pages include any of these, they must be in the same relative place on every page where they appear, for example the footer."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Keyboard only"],
+      "passWhen": "Help mechanisms are in the same relative place on every page.",
+      "failWhen": "The contact link is in the header on some pages and in the footer on others."
+    },
+    {
+      "id": "3.3.1", "name": "Error Identification", "level": "A", "since": "2.0", "coverage": "judgment", "scope": "flow",
+      "intent": "When the person makes a mistake in a form, the page says so in text and says which field it is.",
+      "howToTest": [
+        "Submit each form with empty, invalid and out-of-range values.",
+        "The error must be in text, say which field it is, and describe what is wrong.",
+        "With the screen reader: the error must be announced when it appears, and the field must be tied to its message (aria-describedby, or an error summary that takes the focus)."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Keyboard only"],
+      "passWhen": "Every error is announced in text, names the field and says what is wrong.",
+      "failWhen": "An error is only a red border, or appears without being announced, or does not say which field."
+    },
+    {
+      "id": "3.3.2", "name": "Labels or Instructions", "level": "A", "since": "2.0", "coverage": "partial", "scope": "page",
+      "intent": "Fields have labels or instructions that say what to enter.",
+      "howToTest": [
+        "For each input, check that it has a visible label or clear instructions about what to enter.",
+        "Required fields and expected formats (a date format, password rules) must be stated before the person types.",
+        "Placeholder text alone is not a label: it disappears when typing.",
+        "With the screen reader: the label and the instructions must be announced when the field gets focus."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Keyboard only"],
+      "passWhen": "Every field has a label or instructions that are announced with it.",
+      "failWhen": "A field has only a placeholder, or the format is not said until the error appears."
+    },
+    {
+      "id": "3.3.3", "name": "Error Suggestion", "level": "AA", "since": "2.0", "coverage": "judgment", "scope": "flow",
+      "intent": "When the correction is known, the error message says how to fix it.",
+      "howToTest": [
+        "When an error is detected and the fix is known, check that the message suggests it: 'Enter a date as DD/MM/YYYY', 'The email is missing an @'.",
+        "Messages such as 'Invalid input' are not enough.",
+        "Exception: when the suggestion would put security or the purpose at risk, such as hints for a password."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Keyboard only"],
+      "passWhen": "Error messages say how to fix the problem when that is known.",
+      "failWhen": "Messages only say that something is wrong."
+    },
+    {
+      "id": "3.3.4", "name": "Error Prevention (Legal, Financial, Data)", "level": "AA", "since": "2.0", "coverage": "judgment", "scope": "flow",
+      "intent": "Actions that commit the person legally or financially, or change their data, can be reversed, checked or confirmed.",
+      "howToTest": [
+        "Identify the pages that create legal commitments, make financial transactions, or change or delete the user's data.",
+        "For these, at least one must be true: submissions can be reversed, the data is checked and the person can correct it, or the person can review and confirm before the final submission.",
+        "Walk the complete flow and confirm that the review or confirmation step really exists."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Important submissions can be reversed, are checked, or need confirmation.",
+      "failWhen": "A purchase, a contract or a deletion happens in one step with no check and no way back."
+    },
+    {
+      "id": "3.3.7", "name": "Redundant Entry", "level": "A", "since": "2.2", "coverage": "multipage", "scope": "flow",
+      "intent": "Information already given in a process is not asked for again.",
+      "howToTest": [
+        "Go through a multi-step process (checkout, sign up) and note every piece of information you give.",
+        "Information already entered in the same process must be filled in automatically or be available to choose, not asked again.",
+        "Exceptions: re-entering is essential (confirming a new password), it is needed for security, or the earlier data is no longer valid."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Nothing already given is asked for again in the same process.",
+      "failWhen": "A shipping address has to be typed again for billing with no option to reuse it."
+    },
+    {
+      "id": "3.3.8", "name": "Accessible Authentication (Minimum)", "level": "AA", "since": "2.2", "coverage": "multipage", "scope": "flow",
+      "intent": "Signing in does not depend on remembering, solving or transcribing something, unless there is an alternative.",
+      "howToTest": [
+        "Sign in with each method that is offered.",
+        "No step may require a cognitive function test (remembering a password, solving a puzzle, copying characters) unless there is an alternative that does not, or a mechanism that helps (a password manager, copy and paste).",
+        "Check that the password field allows pasting and autofill, and that a CAPTCHA has an alternative."
+      ],
+      "tools": ["Keyboard only", "Screen reader (JAWS with Chrome)"],
+      "passWhen": "Sign in works with a password manager or another method that needs no memory or puzzle.",
+      "failWhen": "The password field blocks pasting, or the only way in is a puzzle or transcribing characters."
+    },
+    {
+      "id": "4.1.1", "name": "Parsing", "level": "A", "since": "2.0", "removedIn": "2.2", "coverage": "partial", "scope": "page",
+      "intent": "The markup is well formed: complete tags, correct nesting, unique ids. WCAG 2.2 removed this criterion because browsers and assistive technology now handle most markup errors.",
+      "howToTest": [
+        "For WCAG 2.0 and 2.1 only: check that elements have complete start and end tags, are nested correctly and that ids are unique.",
+        "Use the automatic scan and the W3C Markup Validator to find duplicated ids and nesting problems."
+      ],
+      "tools": ["W3C Markup Validator", "Browser developer tools"],
+      "passWhen": "The markup has no duplicated ids, bad nesting or incomplete tags that affect assistive technology.",
+      "failWhen": "Duplicated ids or broken nesting that make assistive technology behave wrongly."
+    },
+    {
+      "id": "4.1.2", "name": "Name, Role, Value", "level": "A", "since": "2.0", "coverage": "engine", "scope": "page",
+      "intent": "Every control tells assistive technology what it is called, what it is and what state it is in.",
+      "howToTest": [
+        "With the screen reader, move to every control, including the custom ones built from div and span: tabs, accordions, menus, sliders, toggles, comboboxes.",
+        "Each one must announce its name, its role (button, tab, checkbox) and its current state or value (expanded, selected, checked, 40 percent).",
+        "Operate it and check that the change of state is announced: a menu that opens must say that it is expanded.",
+        "Compare with the pattern of the WAI-ARIA Authoring Practices for that widget: the keys and the attributes."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Second screen reader (NVDA with Firefox)", "Browser developer tools"],
+      "passWhen": "Every control announces name, role and state, and the announcement changes when the state changes.",
+      "failWhen": "A custom control is announced as plain text or 'clickable', or its state is not announced."
+    },
+    {
+      "id": "4.1.3", "name": "Status Messages", "level": "AA", "since": "2.1", "coverage": "judgment", "scope": "flow",
+      "intent": "Messages that appear without moving the focus (saved, loading, results, errors) are announced by the screen reader.",
+      "howToTest": [
+        "Trigger every message that appears without moving the focus: 'Saved', the number of search results, form errors, cart updates, loading states.",
+        "With the screen reader running, check that the message is announced by itself, without you moving to it.",
+        "Inspect the code: status messages should live in an element with role status or alert, or in an aria-live region that already exists before the message is inserted."
+      ],
+      "tools": ["Screen reader (JAWS with Chrome)", "Second screen reader (NVDA with Firefox)", "Browser developer tools"],
+      "passWhen": "Every status message is announced without moving the focus.",
+      "failWhen": "A message appears on the screen and the screen reader says nothing."
+    }
+  ]
+}

@@ -13,6 +13,7 @@
   <nav aria-label="Main">
     <ul>
       <li><a href="/">Scans</a></li>
+      <li><a href="/guide">Manual test guide</a></li>
       <li><button type="button" id="sign-out" hidden>Sign out</button></li>
     </ul>
   </nav>
@@ -87,11 +88,29 @@
 
         <fieldset>
           <legend>Rules</legend>
+          <div class="field">
+            <label for="wcag-version">WCAG version</label>
+            <p id="wcag-version-hint" class="hint">Each version includes the criteria of the earlier ones.</p>
+            <select id="wcag-version" aria-describedby="wcag-version-hint">
+              <option value="2.0">2.0</option>
+              <option value="2.1">2.1</option>
+              <option value="2.2" selected>2.2</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="wcag-level">Conformance level</label>
+            <p id="wcag-level-hint" class="hint">AA is the level that laws and public tenders ask for most often. A is the minimum and includes only A. AAA includes A and AA, but the engine has only three AAA rules, so most of AAA can only be checked by hand.</p>
+            <select id="wcag-level" aria-describedby="wcag-level-hint">
+              <option value="A">A</option>
+              <option value="AA" selected>AA</option>
+              <option value="AAA">AAA</option>
+            </select>
+          </div>
           <div class="checkbox">
             <input id="best-practice" type="checkbox">
             <label for="best-practice">Also include best practices (advice that is not part of WCAG)</label>
           </div>
-          <p class="hint">By default the scan checks WCAG 2.0, 2.1 and 2.2 at levels A and AA.</p>
+          <p class="hint">The engine has automatic rules for only some of the criteria of each level. The <a href="/guide">manual test guide</a> says which ones, and how to check the rest by hand.</p>
         </fieldset>
 
         <fieldset>
