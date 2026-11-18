@@ -7,3 +7,5 @@ TestResults/
 out/
 reports/
 *.local.json
+# results of the service: they hold the content of the pages that were scanned
+data/
