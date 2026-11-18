@@ -121,6 +121,16 @@
     addPageRow(true);
   });
 
+  // ---- following links ----
+
+  const crawlBox = document.getElementById('crawl');
+  const crawlOptions = document.getElementById('crawl-options');
+
+  crawlBox.addEventListener('change', function () {
+    crawlOptions.hidden = !crawlBox.checked;
+    A.announce(crawlBox.checked ? 'The options to find more pages are shown.' : 'The options to find more pages are hidden.');
+  });
+
   // ---- start a scan ----
 
   document.getElementById('new-scan').addEventListener('submit', async function (event) {
@@ -158,6 +168,31 @@
       problems.push({ message: 'Enter an hourly rate of zero or more.', field: 'rate' });
     }
 
+    let crawl = null;
+    if (crawlBox.checked) {
+      const maxPages = Number(value('crawl-max-pages'));
+      if (value('crawl-max-pages') === '' || !Number.isInteger(maxPages) || maxPages < rows.length || maxPages > 30) {
+        problems.push({
+          message: 'Enter the most pages as a whole number from ' + rows.length + ' (the pages you listed) to 30.',
+          field: 'crawl-max-pages',
+        });
+      }
+
+      const excluded = value('crawl-exclude').split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
+      if (excluded.some(function (path) { return path.charAt(0) !== '/'; })) {
+        problems.push({ message: 'Each path not to follow must start with a slash, for example /admin.', field: 'crawl-exclude' });
+      }
+
+      crawl = { maxPages: maxPages, maxDepth: Number(value('crawl-depth')) };
+      if (document.getElementById('crawl-folder').checked) {
+        crawl.stayInFolder = true;
+      }
+
+      if (excluded.length) {
+        crawl.excludePaths = excluded;
+      }
+    }
+
     if (problems.length) {
       A.showProblems(summary, problems);
       return;
@@ -168,6 +203,9 @@
       pages: requestPages,
       rateCard: { hourlyRate: rate, currency: value('currency') || 'USD' },
     };
+    if (crawl) {
+      request.crawl = crawl;
+    }
     if (document.getElementById('best-practice').checked) {
       request.tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
     }

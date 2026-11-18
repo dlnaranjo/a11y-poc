@@ -40,7 +40,9 @@ public sealed record PageResult(
     string? Error,
     int ViolationRules,
     int ViolationInstances,
-    int NeedsReviewRules);
+    int NeedsReviewRules,
+    int Depth = 0,
+    string? FoundOn = null);
 
 /// <summary>The whole outcome of a scan, ready to be written to disk, estimated and turned into a report.</summary>
 public sealed record ScanResult(
@@ -67,11 +69,16 @@ public sealed record RawRule(
     IReadOnlyList<string> Tags,
     IReadOnlyList<RawNode> Nodes);
 
-/// <summary>The raw outcome for one page.</summary>
+/// <summary>
+/// The raw outcome for one page. Depth is how many links the page is from a listed page (zero for a listed page) and FoundOn is the name
+/// of the page whose link led to it; both are only set when the scan followed links.
+/// </summary>
 public sealed record PageScan(
     string Name,
     string Url,
     string? Error,
     string? EngineVersion,
     IReadOnlyList<RawRule> Violations,
-    IReadOnlyList<RawRule> Incomplete);
+    IReadOnlyList<RawRule> Incomplete,
+    int Depth = 0,
+    string? FoundOn = null);

@@ -51,6 +51,41 @@
         <p><button type="button" id="add-page">Add another page</button></p>
 
         <fieldset>
+          <legend>More pages</legend>
+          <div class="checkbox">
+            <input id="crawl" type="checkbox" aria-controls="crawl-options">
+            <label for="crawl">Also scan the pages that these pages link to</label>
+          </div>
+          <div id="crawl-options" hidden>
+            <div class="field">
+              <label for="crawl-max-pages">Most pages in total</label>
+              <p id="crawl-max-pages-hint" class="hint">The pages above count too. Between 1 and 30.</p>
+              <input id="crawl-max-pages" type="number" min="1" max="30" step="1" value="10" inputmode="numeric" aria-describedby="crawl-max-pages-hint">
+            </div>
+            <div class="field">
+              <label for="crawl-depth">How many links away</label>
+              <p id="crawl-depth-hint" class="hint">1 is the pages that your pages link to. 2 also follows the links on those pages.</p>
+              <select id="crawl-depth" aria-describedby="crawl-depth-hint">
+                <option value="1">1</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+            <div class="checkbox">
+              <input id="crawl-folder" type="checkbox" aria-describedby="crawl-folder-hint">
+              <label for="crawl-folder">Stay inside the folder of each page I listed</label>
+            </div>
+            <p id="crawl-folder-hint" class="hint">For example, from a page at /docs/guide/start.html it only follows addresses that begin with /docs/guide/. Use it to scan one section or one demo of a big site.</p>
+            <div class="field">
+              <label for="crawl-exclude">Paths not to follow <span class="optional">(optional)</span></label>
+              <p id="crawl-exclude-hint" class="hint">One per line, each starting with a slash, for example /admin. A path also leaves out everything under it.</p>
+              <textarea id="crawl-exclude" rows="3" spellcheck="false" aria-describedby="crawl-exclude-hint"></textarea>
+            </div>
+          </div>
+          <p class="hint">It follows links on the same site only, respects the robots.txt of the site, skips downloads and links that sign out or delete, and scans at most two pages of the same kind, for example two product pages out of a thousand.</p>
+        </fieldset>
+
+        <fieldset>
           <legend>Rules</legend>
           <div class="checkbox">
             <input id="best-practice" type="checkbox">

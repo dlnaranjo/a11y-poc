@@ -23,6 +23,15 @@ public sealed class ApiOptions
 
     public int MaxPages { get; set; } = 20;
 
+    /// <summary>Most pages a scan may have when it follows links. The pages the client listed count in it.</summary>
+    public int MaxCrawlPages { get; set; } = 30;
+
+    /// <summary>
+    /// Added to the browser's user agent in every request the scanner makes, so the scanned site can see who is visiting. Put contact details in it
+    /// (for example "A11yPoc/0.1 (+mailto:audits@your-company.example)") before scanning sites that are not yours.
+    /// </summary>
+    public string UserAgentSuffix { get; set; } = "A11yPoc/0.1";
+
     public int MaxStepsPerPage { get; set; } = 20;
 
     /// <summary>Scans waiting for their turn. One more is refused with 429.</summary>
@@ -50,6 +59,12 @@ public sealed class ApiOptions
             BrowserChannel = Environment.GetEnvironmentVariable("A11Y_BROWSER_CHANNEL") ?? "",
             BrowserExecutablePath = Environment.GetEnvironmentVariable("A11Y_BROWSER_PATH"),
         };
+
+        if (Environment.GetEnvironmentVariable("A11Y_USER_AGENT_SUFFIX") is { Length: > 0 } suffix)
+        {
+            options.UserAgentSuffix = suffix;
+        }
+
         return options;
     }
 

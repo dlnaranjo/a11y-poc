@@ -309,6 +309,79 @@ public class WebInterfaceBrowserTests
     }
 
     [BrowserFact]
+    public async Task TheOptionsToFindMorePages_AreHiddenUntilChosen_AreChecked_PassAxe_AndReachTheScan()
+    {
+        var runner = new FakeRunner();
+        await using var api = await ApiFixture.StartAsync(runner);
+        var origin = api.Client.BaseAddress!.ToString().TrimEnd('/');
+        await using var ui = await UiBrowser.StartAsync();
+
+        await ui.GoToAsync(origin + "/");
+        await ui.WaitUntilAsync("!document.getElementById('signin').hidden");
+        await ui.FillAsync("#key", ApiFixture.Key);
+        await ui.ClickAsync(Submit("#signin-form"));
+        await ui.WaitUntilAsync("!document.getElementById('app').hidden");
+
+        // Hidden until the box is ticked, and the box says which region it controls.
+        Assert.Equal("true", await ui.EvalAsync("document.getElementById('crawl-options').hidden"));
+        Assert.Equal("crawl-options", await ui.EvalAsync("document.getElementById('crawl').getAttribute('aria-controls')"));
+        await ui.ClickAsync("#crawl");
+        await ui.WaitUntilAsync("!document.getElementById('crawl-options').hidden");
+        await AssertAccessibleAsync(ui, "options to find more pages shown");
+
+        // A page limit out of range and a path without a slash are reported together, with links to the fields.
+        await ui.FillAsync("#page-url-1", "https://93.184.216.34/");
+        await ui.FillAsync("#crawl-max-pages", "99");
+        await ui.FillAsync("#crawl-exclude", "admin");
+        await ui.ClickAsync("#start");
+        await ui.WaitUntilAsync("!document.getElementById('form-errors').hidden");
+        Assert.Equal("form-errors", await ui.ActiveIdAsync());
+        Assert.Contains("to 30", await ui.TextAsync("#form-errors"));
+        Assert.Contains("start with a slash", await ui.TextAsync("#form-errors"));
+        await AssertAccessibleAsync(ui, "errors in the options to find more pages");
+        await ui.ClickAsync("#form-errors a");
+        Assert.Equal("crawl-max-pages", await ui.ActiveIdAsync());
+        Assert.Empty(runner.Calls);
+
+        // Fixed, the choices travel with the request.
+        await ui.FillAsync("#crawl-max-pages", "7");
+        await ui.FillAsync("#crawl-depth", "3");
+        await ui.ClickAsync("#crawl-folder");
+        await ui.FillAsync("#crawl-exclude", "/admin\n  /cart  \n");
+        await ui.ClickAsync("#start");
+        await ui.WaitUntilAsync("location.pathname === '/scan' && !document.getElementById('results').hidden");
+
+        var crawl = Assert.Single(runner.Calls).Crawl;
+        Assert.NotNull(crawl);
+        Assert.Equal(7, crawl!.MaxPages);
+        Assert.Equal(3, crawl.MaxDepth);
+        Assert.True(crawl.StayInFolder);
+        Assert.Equal(new[] { "/admin", "/cart" }, crawl.ExcludePaths);
+    }
+
+    [BrowserFact]
+    public async Task WithTheBoxNotTicked_TheRequestHasNoCrawl()
+    {
+        var runner = new FakeRunner();
+        await using var api = await ApiFixture.StartAsync(runner);
+        var origin = api.Client.BaseAddress!.ToString().TrimEnd('/');
+        await using var ui = await UiBrowser.StartAsync();
+
+        await ui.GoToAsync(origin + "/");
+        await ui.WaitUntilAsync("!document.getElementById('signin').hidden");
+        await ui.FillAsync("#key", ApiFixture.Key);
+        await ui.ClickAsync(Submit("#signin-form"));
+        await ui.WaitUntilAsync("!document.getElementById('app').hidden");
+
+        await ui.FillAsync("#page-url-1", "https://93.184.216.34/");
+        await ui.FillAsync("#crawl-max-pages", "99");   // ignored: the box is not ticked
+        await ui.ClickAsync("#start");
+        await ui.WaitUntilAsync("location.pathname === '/scan' && !document.getElementById('results').hidden");
+
+        Assert.Null(Assert.Single(runner.Calls).Crawl);
+    }
+
+    [BrowserFact]
     public async Task AScan_IsStartedFromTheForm_ShowsItsResults_AndPassesAxe()
     {
         await using var api = await ApiFixture.StartAsync(new FakeRunner());

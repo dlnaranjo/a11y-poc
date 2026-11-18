@@ -17,6 +17,9 @@ public sealed class ScanConfig
 
     public BrowserSpec Browser { get; set; } = new();
 
+    /// <summary>When set, the scan also follows the links of the pages it scans (same site only) and scans what it finds.</summary>
+    public CrawlSpec? Crawl { get; set; }
+
     /// <summary>Pause between pages, to be polite with the scanned site.</summary>
     public int DelayMs { get; set; } = 500;
 
@@ -65,6 +68,54 @@ public sealed class ScanConfig
         if (Tags.Count == 0)
         {
             throw new InvalidOperationException("The config has no tags to run.");
+        }
+
+        Crawl?.Validate(Pages.Count);
+    }
+}
+
+/// <summary>How far a scan may wander from the pages it was given.</summary>
+public sealed class CrawlSpec
+{
+    /// <summary>Most pages the scan may have in total, counting the pages that were listed.</summary>
+    public int MaxPages { get; set; } = 20;
+
+    /// <summary>How many links away from a listed page the scan may go. One is the pages a listed page links to.</summary>
+    public int MaxDepth { get; set; } = 2;
+
+    /// <summary>How many pages of the same kind are scanned (for example two product pages out of a thousand). Pages of the same kind share their problems.</summary>
+    public int MaxPagesPerTemplate { get; set; } = 2;
+
+    /// <summary>Paths that must not be followed, as beginnings: "/admin" skips /admin and everything under it.</summary>
+    public List<string> ExcludePaths { get; set; } = new();
+
+    /// <summary>
+    /// When true, only links inside the folder of a listed page are followed: from /docs/guide/start.html, only addresses that begin with
+    /// /docs/guide/. Useful to scan one section, or a demo, of a big site instead of wandering through all of it.
+    /// </summary>
+    public bool StayInFolder { get; set; }
+
+    /// <summary>
+    /// Seconds after which no new page is started, so a long crawl ends with the pages it has instead of being cut off and losing them.
+    /// Zero means no limit. The service sets it from its own time limit.
+    /// </summary>
+    public int TimeBudgetSeconds { get; set; }
+
+    public void Validate(int listedPages)
+    {
+        if (MaxPages < Math.Max(listedPages, 1))
+        {
+            throw new InvalidOperationException("The crawl needs room for at least the pages that were listed.");
+        }
+
+        if (MaxDepth is < 1 or > 5)
+        {
+            throw new InvalidOperationException("The crawl depth must be between 1 and 5.");
+        }
+
+        if (MaxPagesPerTemplate < 1)
+        {
+            throw new InvalidOperationException("At least one page of each kind must be allowed.");
         }
     }
 }
@@ -126,6 +177,13 @@ public sealed class BrowserSpec
 
     /// <summary>Pause after the page and the steps finish, before scanning, for late rendering.</summary>
     public int SettleMs { get; set; } = 1000;
+
+    /// <summary>
+    /// Added to the browser's own user agent so the scanned site can tell the scanner from a visitor and, if it wants, ask it to stay away
+    /// (robots.txt matches the product name before the slash). Put contact details in it when scanning sites that are not yours.
+    /// Empty means the browser's user agent is left alone.
+    /// </summary>
+    public string UserAgentSuffix { get; set; } = "A11yPoc/0.1";
 }
 
 /// <summary>Replaces ${NAME} with the environment variable NAME. A missing variable is an error, never an empty string.</summary>

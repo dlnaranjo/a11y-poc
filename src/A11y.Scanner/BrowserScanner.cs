@@ -1,8 +1,10 @@
 using System.Net.WebSockets;
 using System.Reflection;
 using System.Text.Json;
+using A11y.Core.Crawling;
 using A11y.Core.Models;
 using A11y.Scanner.Cdp;
+using A11y.Scanner.Crawling;
 
 namespace A11y.Scanner;
 
@@ -38,21 +40,63 @@ public static class BrowserScanner
         await using var cdp = new CdpConnection();
         await cdp.ConnectAsync(browser.WebSocket, cancellationToken);
 
+        var userAgent = await BuildUserAgentAsync(cdp, config.Browser, cancellationToken);
+        var crawl = config.Crawl is null ? null : await CrawlSession.StartAsync(config, userAgent, envLookup, cancellationToken);
+
+        // The pages the client listed come first; when crawling, the pages found by following links come after them, nearest first.
+        var listed = new Queue<CrawlItem>(config.Pages.Select(page => new CrawlItem(page, 0, null)));
+        var started = DateTime.UtcNow;
         var results = new List<PageScan>();
         try
         {
-            for (var index = 0; index < config.Pages.Count; index++)
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var spec = config.Pages[index];
-                var name = string.IsNullOrWhiteSpace(spec.Name) ? $"Page {index + 1}" : spec.Name;
-                log?.Invoke($"Scanning {name}");
-                results.Add(await ScanPageAsync(cdp, config, spec, name, axeSource, envLookup, cancellationToken));
-
-                if (index < config.Pages.Count - 1 && config.DelayMs > 0)
+                CrawlItem item;
+                if (listed.Count > 0)
                 {
-                    await Task.Delay(config.DelayMs, cancellationToken);
+                    item = listed.Dequeue();
                 }
+                else if (crawl is not null && crawl.Frontier.HasPending)
+                {
+                    if (crawl.Spec.TimeBudgetSeconds > 0 && DateTime.UtcNow - started > TimeSpan.FromSeconds(crawl.Spec.TimeBudgetSeconds))
+                    {
+                        log?.Invoke("The time budget of the crawl ended: the pages found but not yet scanned are left out.");
+                        break;
+                    }
+
+                    crawl.Frontier.TryDequeue(out item!);
+                }
+                else
+                {
+                    break;
+                }
+
+                var name = string.IsNullOrWhiteSpace(item.Page.Name) ? $"Page {results.Count + 1}" : item.Page.Name;
+                log?.Invoke($"Scanning {name}");
+                var outcome = await ScanPageAsync(cdp, config, item.Page, name, axeSource, userAgent, crawl is not null, envLookup, cancellationToken);
+                results.Add(outcome.Scan with { Depth = item.Depth, FoundOn = item.FoundOn });
+
+                if (crawl is not null && outcome.Scan.Error is null && outcome.Links is not null)
+                {
+                    await crawl.PageScannedAsync(item, outcome.FinalUrl, outcome.Links, cancellationToken);
+                }
+
+                var more = listed.Count > 0 || (crawl is not null && crawl.Frontier.HasPending);
+                if (more)
+                {
+                    var pause = TimeSpan.FromMilliseconds(Math.Max(config.DelayMs, 0));
+                    pause = crawl is null ? pause : crawl.PauseFor(outcome.Scan.Url, pause);
+                    if (pause > TimeSpan.Zero)
+                    {
+                        await Task.Delay(pause, cancellationToken);
+                    }
+                }
+            }
+
+            if (crawl is { Frontier.Skipped.Count: > 0 })
+            {
+                log?.Invoke("Links not followed: " + string.Join("; ", crawl.Frontier.Skipped.Select(pair => $"{pair.Value} {pair.Key}")));
             }
 
             return results;
@@ -61,6 +105,20 @@ public static class BrowserScanner
         {
             await CloseBrowserAsync(cdp);
         }
+    }
+
+    /// <summary>The browser's own user agent with the scanner's name added, or null when the operator asked to leave it alone.</summary>
+    private static async Task<string?> BuildUserAgentAsync(CdpConnection cdp, BrowserSpec spec, CancellationToken cancellationToken)
+    {
+        var suffix = spec.UserAgentSuffix.Trim();
+        if (suffix.Length == 0)
+        {
+            return null;
+        }
+
+        var version = await cdp.SendAsync("Browser.getVersion", null, null, cancellationToken);
+        var own = version.TryGetProperty("userAgent", out var value) ? value.GetString() : null;
+        return string.IsNullOrWhiteSpace(own) ? suffix : $"{own} {suffix}";
     }
 
     // Edge may leave its real process running after the one we started exits, so the browser is asked to close itself.
@@ -77,9 +135,9 @@ public static class BrowserScanner
         }
     }
 
-    private static async Task<PageScan> ScanPageAsync(
-        CdpConnection cdp, ScanConfig config, PageSpec spec, string name, string axeSource, Func<string, string?>? envLookup,
-        CancellationToken cancellationToken)
+    private static async Task<PageOutcome> ScanPageAsync(
+        CdpConnection cdp, ScanConfig config, PageSpec spec, string name, string axeSource, string? userAgent, bool collectLinks,
+        Func<string, string?>? envLookup, CancellationToken cancellationToken)
     {
         string url;
         try
@@ -88,7 +146,7 @@ public static class BrowserScanner
         }
         catch (InvalidOperationException error)
         {
-            return Failed(name, spec.Url, error.Message);
+            return new PageOutcome(Failed(name, spec.Url, error.Message), null, null);
         }
 
         var timeout = TimeSpan.FromMilliseconds(Math.Max(config.Browser.TimeoutMs, 1000));
@@ -101,6 +159,12 @@ public static class BrowserScanner
             var session = attached.GetProperty("sessionId").GetString()!;
 
             await cdp.SendAsync("Page.enable", null, session, cancellationToken);
+            if (userAgent is not null)
+            {
+                // The site can see who is visiting and, through robots.txt, ask the scanner to stay away.
+                await cdp.SendAsync("Emulation.setUserAgentOverride", new { userAgent }, session, cancellationToken);
+            }
+
             // Axe is added to every document and every frame before the page runs, so frames are checked too.
             await cdp.SendAsync("Page.addScriptToEvaluateOnNewDocument", new { source = axeSource }, session, cancellationToken);
 
@@ -108,7 +172,7 @@ public static class BrowserScanner
             var navigation = await cdp.SendAsync("Page.navigate", new { url }, session, cancellationToken);
             if (navigation.TryGetProperty("errorText", out var errorText))
             {
-                return Failed(name, url, $"Navigation failed: {errorText.GetString()}");
+                return new PageOutcome(Failed(name, url, $"Navigation failed: {errorText.GetString()}"), null, null);
             }
 
             await loaded.WaitAsync(timeout, cancellationToken);
@@ -130,20 +194,29 @@ public static class BrowserScanner
             var payload = JsonSerializer.Deserialize<AxePayload>(json, ScanConfig.JsonOptions)
                           ?? throw new InvalidOperationException("The engine returned nothing.");
 
-            return new PageScan(
+            var scan = new PageScan(
                 name,
                 url,
                 null,
                 payload.Version,
                 payload.Violations.Select(ToRaw).ToList(),
                 payload.Incomplete.Select(ToRaw).ToList());
+
+            if (!collectLinks)
+            {
+                return new PageOutcome(scan, null, null);
+            }
+
+            var linksJson = await EvaluateAsync(cdp, session, LinksExpression, cancellationToken);
+            var found = JsonSerializer.Deserialize<LinksPayload>(linksJson, ScanConfig.JsonOptions);
+            return new PageOutcome(scan, found?.Url, found?.Links ?? new List<string>());
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested
                                       && error is InvalidOperationException or TimeoutException or OperationCanceledException
                                           or JsonException or WebSocketException)
         {
             // One broken page must not stop the scan of the others. The message never includes step values.
-            return Failed(name, url, FirstLine(error.Message));
+            return new PageOutcome(Failed(name, url, FirstLine(error.Message)), null, null);
         }
         finally
         {
@@ -303,6 +376,20 @@ public static class BrowserScanner
             """;
     }
 
+    // Every link of the page as an absolute address (the browser resolves relative ones, base tags included), and the address the page
+    // ended on, which differs from the one asked for when the site redirected.
+    private const string LinksExpression = """
+        (() => {
+          const found = new Set();
+          for (const element of document.querySelectorAll('a[href], area[href]')) {
+            if (element.hasAttribute('download') || typeof element.href !== 'string') continue;
+            if (/^(https?|file):/i.test(element.href)) found.add(element.href);
+            if (found.size >= 500) break;
+          }
+          return JSON.stringify({ url: location.href, links: Array.from(found) });
+        })()
+        """;
+
     private static string LoadAxe()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("axe.min.js")
@@ -324,6 +411,16 @@ public static class BrowserScanner
         new(name, url, message, null, Array.Empty<RawRule>(), Array.Empty<RawRule>());
 
     private static string FirstLine(string text) => text.Split('\n', 2)[0].Trim();
+
+    /// <summary>What scanning one page gave: the result, and (when crawling) where the page ended up and its links.</summary>
+    private sealed record PageOutcome(PageScan Scan, string? FinalUrl, IReadOnlyList<string>? Links);
+
+    private sealed class LinksPayload
+    {
+        public string? Url { get; set; }
+
+        public List<string>? Links { get; set; }
+    }
 
     private sealed class AxePayload
     {

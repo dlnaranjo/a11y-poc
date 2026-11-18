@@ -22,6 +22,9 @@ public sealed class ScanRequest
 
     public int? MaxInstancesPerFinding { get; set; }
 
+    /// <summary>When present, the scan also follows the links of the pages it scans and scans what it finds on the same site.</summary>
+    public CrawlRequest? Crawl { get; set; }
+
     /// <summary>Checks everything that does not need the network. Returns null when the request is acceptable, otherwise the first problem.</summary>
     public string? Validate(ApiOptions options)
     {
@@ -85,7 +88,69 @@ public sealed class ScanRequest
             return "maxInstancesPerFinding must be between 1 and 50.";
         }
 
+        var crawlProblem = Crawl?.Validate(options, Pages.Count);
+        if (crawlProblem is not null)
+        {
+            return crawlProblem;
+        }
+
         return RateCard is null ? null : ValidateRateCard(RateCard);
+    }
+
+    /// <summary>What a client may say about following links. The rules that protect the scanned site are not here: they are always on.</summary>
+    public sealed class CrawlRequest
+    {
+        /// <summary>Most pages in total, counting the ones listed. Default: 20, or the service's limit if that is lower.</summary>
+        public int? MaxPages { get; set; }
+
+        /// <summary>How many links away from a listed page. Default 2.</summary>
+        public int? MaxDepth { get; set; }
+
+        /// <summary>How many pages of the same kind to scan. Default 2.</summary>
+        public int? MaxPagesPerTemplate { get; set; }
+
+        /// <summary>Paths not to follow, as beginnings such as "/admin".</summary>
+        public List<string>? ExcludePaths { get; set; }
+
+        /// <summary>Follow only the links inside the folder of each listed page. Default false: anywhere on the same site.</summary>
+        public bool? StayInFolder { get; set; }
+
+        public string? Validate(ApiOptions options, int listedPages)
+        {
+            if (MaxPages is { } pages && (pages < Math.Max(listedPages, 1) || pages > options.MaxCrawlPages))
+            {
+                return $"crawl.maxPages must be between {Math.Max(listedPages, 1)} (the pages listed) and {options.MaxCrawlPages}.";
+            }
+
+            if (MaxDepth is < 1 or > 4)
+            {
+                return "crawl.maxDepth must be between 1 and 4.";
+            }
+
+            if (MaxPagesPerTemplate is < 1 or > 10)
+            {
+                return "crawl.maxPagesPerTemplate must be between 1 and 10.";
+            }
+
+            if (ExcludePaths is { } excluded
+                && (excluded.Count > 20 || excluded.Any(path => path.Length is 0 or > 200 || !path.StartsWith('/'))))
+            {
+                return "crawl.excludePaths can have 20 paths at most, each starting with / and up to 200 characters.";
+            }
+
+            return null;
+        }
+
+        public CrawlSpec ToSpec(ApiOptions options, int listedPages) => new()
+        {
+            MaxPages = MaxPages ?? Math.Max(listedPages, Math.Min(20, options.MaxCrawlPages)),
+            MaxDepth = MaxDepth ?? 2,
+            MaxPagesPerTemplate = MaxPagesPerTemplate ?? 2,
+            ExcludePaths = ExcludePaths ?? new List<string>(),
+            StayInFolder = StayInFolder ?? false,
+            // Stop starting pages a little before the service's own limit, so a long crawl ends with what it has instead of losing everything.
+            TimeBudgetSeconds = Math.Max(options.MaxScanSeconds - 60, 30),
+        };
     }
 
     private static string? ValidateRateCard(RateCard card)
@@ -122,7 +187,9 @@ public sealed class ScanRequest
                 ExecutablePath = options.BrowserExecutablePath,
                 Headless = true,
                 TimeoutMs = options.PageTimeoutMs,
+                UserAgentSuffix = options.UserAgentSuffix,
             },
+            Crawl = Crawl?.ToSpec(options, Pages!.Count),
         };
 
         // A page without a name still needs one to be told apart in the report and in the manual review.

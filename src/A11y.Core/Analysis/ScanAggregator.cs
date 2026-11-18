@@ -40,7 +40,9 @@ public static class ScanAggregator
                 page.Error,
                 page.Violations.Count,
                 page.Violations.Sum(rule => rule.Nodes.Count),
-                page.Incomplete.Count));
+                page.Incomplete.Count,
+                page.Depth,
+                page.FoundOn));
         }
 
         var findings = byRule.Values
