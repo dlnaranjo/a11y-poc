@@ -32,6 +32,9 @@ A free text that the web interface can show next to the name.
 .PARAMETER ProfilesDir
 Where the sessions are kept. Default: the A11Y_PROFILES_DIR variable, or %LOCALAPPDATA%\a11y-poc\profiles.
 
+.PARAMETER ChromePath
+The full path of chrome.exe, when it is not in a standard place. Default: the standard places of Google Chrome.
+
 .PARAMETER BlockedHosts
 Hosts that must never get a saved session, for example production. Default: the A11Y_BLOCKED_HOSTS variable, or the production hosts of
 NTSprint (app.ntsprint.com and api.app.ntsprint.com). The service refuses them too, whatever profile.json says.
@@ -45,9 +48,11 @@ param(
     [string[]]$AllowedHosts,
     [string]$Note = '',
     [string]$ProfilesDir,
+    [string]$ChromePath,
     [string[]]$BlockedHosts
 )
 
+# Works in Windows PowerShell 5.1 and in PowerShell 7: no three-argument Join-Path, no ConvertFrom-Json dates written back, no UTF-8 BOM.
 $ErrorActionPreference = 'Stop'
 
 if ($Name -notmatch '^[a-z0-9][a-z0-9-]{0,39}$') {
@@ -55,7 +60,7 @@ if ($Name -notmatch '^[a-z0-9][a-z0-9-]{0,39}$') {
 }
 
 if (-not $ProfilesDir) {
-    $ProfilesDir = if ($env:A11Y_PROFILES_DIR) { $env:A11Y_PROFILES_DIR } else { Join-Path $env:LOCALAPPDATA 'a11y-poc' 'profiles' }
+    $ProfilesDir = if ($env:A11Y_PROFILES_DIR) { $env:A11Y_PROFILES_DIR } else { Join-Path (Join-Path $env:LOCALAPPDATA 'a11y-poc') 'profiles' }
 }
 
 if (-not $BlockedHosts) {
@@ -84,12 +89,17 @@ foreach ($candidate in $hosts) {
     }
 }
 
-$chrome = @(
-    (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
-    (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
-    (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
-) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-if (-not $chrome) { throw 'Google Chrome was not found. Install it, or sign in with the browser the service uses.' }
+if ($ChromePath) {
+    if (-not (Test-Path -LiteralPath $ChromePath)) { throw "chrome.exe was not found at $ChromePath" }
+    $chrome = $ChromePath
+} else {
+    $chrome = @(
+        (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
+    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if (-not $chrome) { throw 'Google Chrome was not found. Install it, or pass its full path with -ChromePath.' }
+}
 
 $folder = Join-Path $ProfilesDir $Name
 $browser = Join-Path $folder 'browser'
@@ -109,17 +119,24 @@ if (Test-Path $lock) {
 $file = Join-Path $folder 'profile.json'
 $created = (Get-Date).ToUniversalTime().ToString('o')
 if (Test-Path $file) {
-    try { $created = (Get-Content -Raw $file | ConvertFrom-Json).createdAt } catch { }
+    try {
+        $before = (Get-Content -Raw $file | ConvertFrom-Json).createdAt
+        # ConvertFrom-Json turns a date text into a date; keep it as the same kind of text.
+        if ($before -is [datetime]) { $before = $before.ToUniversalTime().ToString('o') }
+        if ($before) { $created = [string]$before }
+    } catch { }
 }
 
 function Save-Profile([string]$lastSignIn) {
-    [ordered]@{
+    $json = [ordered]@{
         name         = $Name
-        allowedHosts = $hosts
+        allowedHosts = @($hosts)
         note         = $Note
         createdAt    = $created
         lastSignInAt = $lastSignIn
-    } | ConvertTo-Json | Set-Content -Path $file -Encoding utf8
+    } | ConvertTo-Json
+    # UTF-8 without a byte order mark, the same in every PowerShell (Set-Content -Encoding utf8 adds one in 5.1).
+    [IO.File]::WriteAllText($file, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 Save-Profile $null
@@ -135,7 +152,7 @@ Write-Host 'This script waits until Chrome is closed.'
 Write-Host ''
 
 $process = Start-Process -FilePath $chrome -PassThru -ArgumentList @(
-    "--user-data-dir=$browser", '--no-first-run', '--no-default-browser-check', $Url
+    "--user-data-dir=`"$browser`"", '--no-first-run', '--no-default-browser-check', $Url
 )
 $process.WaitForExit()
 

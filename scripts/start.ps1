@@ -20,13 +20,15 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not $env:A11Y_API_KEY) {
-    $env:A11Y_API_KEY = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
+    $bytes = New-Object byte[] 24
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $env:A11Y_API_KEY = -join ($bytes | ForEach-Object { $_.ToString('x2') })
     Write-Host "The API key for this run is: $($env:A11Y_API_KEY)"
 }
 
 # Saved sessions (see scripts/sign-in.ps1): the folder where they are kept, and the hosts they must never be used on.
 if (-not $env:A11Y_PROFILES_DIR) {
-    $env:A11Y_PROFILES_DIR = Join-Path $env:LOCALAPPDATA 'a11y-poc' 'profiles'
+    $env:A11Y_PROFILES_DIR = Join-Path (Join-Path $env:LOCALAPPDATA 'a11y-poc') 'profiles'
 }
 if (-not $env:A11Y_BLOCKED_HOSTS) {
     $env:A11Y_BLOCKED_HOSTS = 'app.ntsprint.com,api.app.ntsprint.com'
@@ -40,4 +42,4 @@ if (-not $NoBrowser) {
     Start-Process $address
 }
 
-dotnet run --project (Join-Path $PSScriptRoot '..' 'src' 'A11y.Api') --configuration Release
+dotnet run --project (Join-Path (Join-Path (Join-Path $PSScriptRoot '..') 'src') 'A11y.Api') --configuration Release
