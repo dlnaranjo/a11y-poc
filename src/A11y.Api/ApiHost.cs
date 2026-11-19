@@ -36,7 +36,8 @@ public sealed record ScanStatusResponse(
     DateTimeOffset? FinishedAt,
     string? Error,
     ScanSummary? Summary,
-    ScanLinks Links);
+    ScanLinks Links,
+    bool SavedSession);
 
 /// <summary>Builds the web application. Tests call it with a fake runner and a temporary folder.</summary>
 public static class ApiHost
@@ -59,6 +60,7 @@ public static class ApiHost
         builder.Services.AddSingleton(new ScanQueue(options.QueueCapacity));
         builder.Services.AddSingleton(new SessionStore(TimeSpan.FromHours(8)));
         builder.Services.AddSingleton(new LoginThrottle());
+        builder.Services.AddSingleton(new SessionProfiles(options.ProfilesDir, options.BlockedHosts));
         builder.Services.AddSingleton<IScanRunner>(runner ?? new BrowserScanRunner());
         builder.Services.AddHostedService<ScanWorker>();
 
@@ -181,9 +183,14 @@ public static class ApiHost
                 : Results.Json(GuideResponse(WcagGuide.Summarize(WcagTarget.Create(version, level))));
         });
 
+        // The saved sessions a scan may use: only their name, the hosts they are for and when they were signed in. Never a folder or a cookie.
+        app.MapGet("/api/profiles", (SessionProfiles profiles) => Results.Json(profiles.List()
+            .Select(profile => new { name = profile.Name, hosts = profile.AllowedHosts, note = profile.Note, lastSignInAt = profile.LastSignInAt })
+            .ToList()));
+
         app.MapGet("/api/scans", (ScanStore store) => Results.Json(store.List(50).Select(ToResponse).ToList()));
 
-        app.MapPost("/api/scans", async (HttpContext http, ScanStore store, ScanQueue queue, CancellationToken cancellationToken) =>
+        app.MapPost("/api/scans", async (HttpContext http, ScanStore store, ScanQueue queue, SessionProfiles profiles, CancellationToken cancellationToken) =>
         {
             ScanRequest? request;
             try
@@ -200,7 +207,7 @@ public static class ApiHost
                 return Problem(StatusCodes.Status400BadRequest, "The body is empty.");
             }
 
-            var problem = request.Validate(options);
+            var problem = request.Validate(options, profiles);
             if (problem is not null)
             {
                 return Problem(StatusCodes.Status400BadRequest, problem);
@@ -215,7 +222,17 @@ public static class ApiHost
                 }
             }
 
-            var job = store.Create(request.ToConfig(options));
+            ScanConfig config;
+            try
+            {
+                config = request.ToConfig(options, profiles);
+            }
+            catch (UserFacingException error)
+            {
+                return Problem(StatusCodes.Status400BadRequest, error.Message);
+            }
+
+            var job = store.Create(config);
             if (!queue.TryEnqueue(job.Id))
             {
                 store.Remove(job.Id);
@@ -372,7 +389,8 @@ public static class ApiHost
             job.FinishedAt,
             job.Error,
             Summarize(job),
-            new ScanLinks(self, $"{self}/report", $"{self}/findings.csv", $"{self}/scan.json", $"{self}/manual-review"));
+            new ScanLinks(self, $"{self}/report", $"{self}/findings.csv", $"{self}/scan.json", $"{self}/manual-review"),
+            job.Config.Browser.ProfileDir is not null);
     }
 
     private static ScanSummary? Summarize(ScanJob job)

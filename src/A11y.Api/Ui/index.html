@@ -51,7 +51,19 @@
         <div id="pages"></div>
         <p><button type="button" id="add-page">Add another page</button></p>
 
-        <fieldset>
+        <fieldset id="session-box" hidden>
+          <legend>Pages that need a sign-in</legend>
+          <div class="field">
+            <label for="session">Saved session</label>
+            <p id="session-hint" class="hint">A sign-in made by hand by the person who runs this service. With one, the scan sees the pages of that account. It opens only the pages you list, never clicks or types, and leaves the text of the pages out of the report.</p>
+            <select id="session" aria-describedby="session-hint session-detail">
+              <option value="">None: scan as a visitor who is not signed in</option>
+            </select>
+            <p id="session-detail" class="hint" hidden></p>
+          </div>
+        </fieldset>
+
+        <fieldset id="crawl-box">
           <legend>More pages</legend>
           <div class="checkbox">
             <input id="crawl" type="checkbox" aria-controls="crawl-options">

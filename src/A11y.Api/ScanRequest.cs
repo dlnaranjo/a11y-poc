@@ -32,8 +32,15 @@ public sealed class ScanRequest
     /// <summary>When present, the scan also follows the links of the pages it scans and scans what it finds on the same site.</summary>
     public CrawlRequest? Crawl { get; set; }
 
+    /// <summary>
+    /// The name of a saved session (see GET /api/profiles): the scan runs with the sign-in the operator made by hand, so it can see pages that
+    /// need an account. Such a scan is read-only on purpose: only the pages listed, no crawl, no clicks or typing, only on the hosts of the profile,
+    /// and the text of the pages is taken out of the report.
+    /// </summary>
+    public string? Profile { get; set; }
+
     /// <summary>Checks everything that does not need the network. Returns null when the request is acceptable, otherwise the first problem.</summary>
-    public string? Validate(ApiOptions options)
+    public string? Validate(ApiOptions options, SessionProfiles? profiles = null)
     {
         if (Pages is null || Pages.Count == 0)
         {
@@ -110,7 +117,73 @@ public sealed class ScanRequest
             return crawlProblem;
         }
 
+        var profileProblem = ValidateProfile(options, profiles);
+        if (profileProblem is not null)
+        {
+            return profileProblem;
+        }
+
         return RateCard is null ? null : ValidateRateCard(RateCard);
+    }
+
+    // A signed-in scan acts with the identity of a real person on a real application, so the request is held to what cannot change anything there.
+    private string? ValidateProfile(ApiOptions options, SessionProfiles? profiles)
+    {
+        if (Profile is null)
+        {
+            return null;
+        }
+
+        if (profiles is null || !profiles.Enabled)
+        {
+            return "Saved sessions are not enabled on this service.";
+        }
+
+        var profile = profiles.Find(Profile);
+        if (profile is null)
+        {
+            return "There is no saved session with that name.";
+        }
+
+        if (Crawl is not null)
+        {
+            return "A scan with a saved session only scans the pages that are listed: it does not follow links.";
+        }
+
+        if (Pages!.Count > options.MaxProfilePages)
+        {
+            return $"A scan with a saved session can have at most {options.MaxProfilePages} pages.";
+        }
+
+        foreach (var page in Pages)
+        {
+            if (page.Steps.Any(step => !step.Action.Equals("waitFor", StringComparison.OrdinalIgnoreCase)))
+            {
+                return $"Page '{page.Name}': a scan with a saved session only allows waitFor steps. It never clicks or types in a real account.";
+            }
+
+            if (page.Url.Contains("${", StringComparison.Ordinal) || page.Steps.Any(step => step.Selector.Contains("${", StringComparison.Ordinal)))
+            {
+                return $"Page '{page.Name}': a scan with a saved session cannot use ${{NAME}} in addresses or selectors.";
+            }
+
+            if (!Uri.TryCreate(page.Url, UriKind.Absolute, out var address) || address.Scheme is not ("http" or "https") || address.UserInfo.Length > 0)
+            {
+                return $"Page '{page.Name}': a scan with a saved session needs a full http or https address without a user name.";
+            }
+
+            if (address.Scheme == "http" && !options.AllowPrivateNetworks)
+            {
+                return $"Page '{page.Name}': a scan with a saved session needs an https address.";
+            }
+
+            if (!profile.AllowedHosts.Contains(address.IdnHost.ToLowerInvariant()))
+            {
+                return $"Page '{page.Name}' is not on a host of this saved session. The hosts of the session are: {string.Join(", ", profile.AllowedHosts)}.";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The WCAG version ("2.0", "2.1" or "2.2") and level ("A", "AA" or "AAA") to check.</summary>
@@ -198,7 +271,7 @@ public sealed class ScanRequest
     }
 
     /// <summary>Builds the configuration to run. Browser, delay and timeouts come from the operator, never from the request.</summary>
-    public ScanConfig ToConfig(ApiOptions options)
+    public ScanConfig ToConfig(ApiOptions options, SessionProfiles? profiles = null)
     {
         var config = new ScanConfig
         {
@@ -245,6 +318,16 @@ public sealed class ScanRequest
         if (MaxInstancesPerFinding is not null)
         {
             config.MaxInstancesPerFinding = MaxInstancesPerFinding.Value;
+        }
+
+        if (Profile is not null)
+        {
+            // The scan must never quietly become an anonymous one, or one that keeps the text of a signed-in page.
+            var profile = profiles?.Find(Profile) ?? throw new UserFacingException("There is no saved session with that name.");
+            config.Browser.ProfileDir = profile.BrowserFolder;
+            config.Browser.AllowedFinalHosts = profile.AllowedHosts.ToList();
+            config.Browser.Redact = true;
+            config.DelayMs = Math.Max(config.DelayMs, options.ProfileDelayMs);
         }
 
         return config;

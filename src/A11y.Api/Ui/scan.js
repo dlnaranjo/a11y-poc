@@ -34,6 +34,7 @@
     const scan = result.data;
     document.title = 'Scan: ' + scan.name + ' - a11y-poc';
     document.getElementById('scan-title').textContent = 'Scan: ' + scan.name;
+    document.getElementById('scan-note').hidden = !scan.savedSession;
 
     // Only a change of state is announced; polling in silence avoids chatter for screen reader users.
     if (scan.status !== lastState) {

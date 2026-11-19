@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Reflection;
 using System.Text.Json;
+using A11y.Core.Analysis;
 using A11y.Core.Crawling;
 using A11y.Core.Models;
 using A11y.Scanner.Cdp;
@@ -177,12 +178,34 @@ public static class BrowserScanner
 
             await loaded.WaitAsync(timeout, cancellationToken);
 
+            // A saved session that is no longer signed in sends the page to the sign-in site. That is reported, never scanned: the page of a
+            // sign-in site is not the page that was asked for, and its text would be in the report.
+            var allowedHosts = AllowedHosts(config.Browser);
+            if (allowedHosts.Count > 0)
+            {
+                var stranded = await WaitForLandingAsync(cdp, session, allowedHosts, config.Browser.LandingSeconds, cancellationToken);
+                if (stranded is not null)
+                {
+                    return new PageOutcome(Failed(name, url, NotSignedIn(stranded), config.Browser.Redact), null, null);
+                }
+            }
+
             foreach (var step in spec.Steps)
             {
                 await RunStepAsync(cdp, session, step, timeout, envLookup, cancellationToken);
             }
 
             await SettleAsync(cdp, session, timeout, config.Browser.SettleMs, cancellationToken);
+
+            if (allowedHosts.Count > 0)
+            {
+                // A page may send the visitor away after it loaded, when it finds no valid token.
+                var host = await CurrentHostAsync(cdp, session, cancellationToken);
+                if (!allowedHosts.Contains(host))
+                {
+                    return new PageOutcome(Failed(name, url, NotSignedIn(host), config.Browser.Redact), null, null);
+                }
+            }
 
             if (!await EvaluateBoolAsync(cdp, session, "typeof axe !== 'undefined'", cancellationToken))
             {
@@ -199,8 +222,8 @@ public static class BrowserScanner
                 url,
                 null,
                 payload.Version,
-                payload.Violations.Select(ToRaw).ToList(),
-                payload.Incomplete.Select(ToRaw).ToList());
+                payload.Violations.Select(rule => ToRaw(rule, config.Browser.Redact)).ToList(),
+                payload.Incomplete.Select(rule => ToRaw(rule, config.Browser.Redact)).ToList());
 
             if (!collectLinks)
             {
@@ -216,7 +239,7 @@ public static class BrowserScanner
                                           or JsonException or WebSocketException)
         {
             // One broken page must not stop the scan of the others. The message never includes step values.
-            return new PageOutcome(Failed(name, url, FirstLine(error.Message)), null, null);
+            return new PageOutcome(Failed(name, url, FirstLine(error.Message), config.Browser.Redact), null, null);
         }
         finally
         {
@@ -398,17 +421,66 @@ public static class BrowserScanner
         return reader.ReadToEnd();
     }
 
-    private static RawRule ToRaw(AxeRuleDto rule) => new(
+    // With redaction (a signed-in page) the text of the page never leaves this method: the report keeps which element failed, and which rule,
+    // but not what the element said.
+    private static RawRule ToRaw(AxeRuleDto rule, bool redact) => new(
         rule.Id,
         rule.Impact,
         rule.Help ?? "",
         rule.Description ?? "",
         rule.HelpUrl ?? "",
         rule.Tags ?? new List<string>(),
-        (rule.Nodes ?? new List<AxeNodeDto>()).Select(node => new RawNode(node.Target ?? "", node.Html ?? "", node.FailureSummary ?? "")).ToList());
+        (rule.Nodes ?? new List<AxeNodeDto>())
+            .Select(node => redact
+                ? new RawNode(Redactor.Summary(node.Target), Redactor.Html(node.Html), Redactor.Summary(node.FailureSummary))
+                : new RawNode(node.Target ?? "", node.Html ?? "", node.FailureSummary ?? ""))
+            .ToList());
 
-    private static PageScan Failed(string name, string url, string message) =>
-        new(name, url, message, null, Array.Empty<RawRule>(), Array.Empty<RawRule>());
+    private static PageScan Failed(string name, string url, string message, bool redact = false) =>
+        new(name, url, redact ? Redactor.Summary(message) : message, null, Array.Empty<RawRule>(), Array.Empty<RawRule>());
+
+    private static HashSet<string> AllowedHosts(BrowserSpec spec) =>
+        spec.AllowedFinalHosts.Where(host => !string.IsNullOrWhiteSpace(host)).Select(host => host.Trim().ToLowerInvariant()).ToHashSet();
+
+    private static string NotSignedIn(string host) =>
+        $"The saved session is not signed in: the page ended on {(host.Length == 0 ? "an unknown address" : host)}. Sign in again with scripts/sign-in.ps1.";
+
+    private static async Task<string> CurrentHostAsync(CdpConnection cdp, string session, CancellationToken cancellationToken) =>
+        (await EvaluateAsync(cdp, session, "location.hostname", cancellationToken)).Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// Waits for the page to end on one of the allowed hosts. A single page application can go to the sign-in site and come back on its own when
+    /// the session is still good, so a first look at another host is not yet a failure. Returns null when the page landed, otherwise the host where
+    /// it was last seen.
+    /// </summary>
+    private static async Task<string?> WaitForLandingAsync(
+        CdpConnection cdp, string session, HashSet<string> allowed, int seconds, CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(seconds, 1));
+        var last = "";
+        while (true)
+        {
+            try
+            {
+                last = await CurrentHostAsync(cdp, session, cancellationToken);
+                if (allowed.Contains(last))
+                {
+                    return null;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // The page was changing address and its script context was gone for a moment: look again.
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                return last;
+            }
+
+            await Task.Delay(250, cancellationToken);
+        }
+    }
 
     private static string FirstLine(string text) => text.Split('\n', 2)[0].Trim();
 

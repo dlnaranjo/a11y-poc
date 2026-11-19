@@ -27,6 +27,21 @@ public sealed class ApiOptions
     /// </summary>
     public bool HiddenDesktop { get; set; } = true;
 
+    /// <summary>
+    /// The folder that holds the saved sessions (browser profiles where the operator signed in by hand, see scripts/sign-in.ps1). Empty turns the
+    /// feature off. Keep it outside the repository and outside DataDir: it holds cookies that are as good as a password.
+    /// </summary>
+    public string? ProfilesDir { get; set; }
+
+    /// <summary>Hosts a saved session must never be used on, for example production. A host here is ignored even when a profile lists it.</summary>
+    public List<string> BlockedHosts { get; set; } = new();
+
+    /// <summary>Most pages a scan with a saved session may have. They are the pages of a real account, so the number is kept small.</summary>
+    public int MaxProfilePages { get; set; } = 10;
+
+    /// <summary>Pause between the pages of a scan with a saved session, at least. Gentle on purpose: it is a real account on a real application.</summary>
+    public int ProfileDelayMs { get; set; } = 2000;
+
     public int MaxPages { get; set; } = 20;
 
     /// <summary>Most pages a scan may have when it follows links. The pages the client listed count in it.</summary>
@@ -70,6 +85,12 @@ public sealed class ApiOptions
         if (Environment.GetEnvironmentVariable("A11Y_USER_AGENT_SUFFIX") is { Length: > 0 } suffix)
         {
             options.UserAgentSuffix = suffix;
+        }
+
+        options.ProfilesDir = Environment.GetEnvironmentVariable("A11Y_PROFILES_DIR");
+        if (Environment.GetEnvironmentVariable("A11Y_BLOCKED_HOSTS") is { Length: > 0 } blocked)
+        {
+            options.BlockedHosts = blocked.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         }
 
         return options;

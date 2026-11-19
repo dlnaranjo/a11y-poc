@@ -197,6 +197,24 @@ public sealed class BrowserSpec
     /// Empty means the browser's user agent is left alone.
     /// </summary>
     public string UserAgentSuffix { get; set; } = "A11yPoc/0.1";
+
+    /// <summary>
+    /// Operator only. The folder of a browser profile that keeps cookies and local storage from one scan to the next: a saved session, made by
+    /// signing in once by hand (scripts/sign-in.ps1). Empty means every scan starts with a clean temporary profile that is deleted afterwards.
+    /// </summary>
+    public string? ProfileDir { get; set; }
+
+    /// <summary>
+    /// With a saved session: the hosts a page may end on. A page that ends on another host (the Microsoft sign-in page, for example) means the
+    /// session is not signed in, and it is reported as such instead of being scanned.
+    /// </summary>
+    public List<string> AllowedFinalHosts { get; set; } = new();
+
+    /// <summary>Takes the text of the page out of what the scan keeps (snippets and messages of the engine), because a signed-in page can show private data.</summary>
+    public bool Redact { get; set; }
+
+    /// <summary>With a saved session: seconds a page may take to end on one of its hosts, because a single page application can pass through the sign-in page and come back on its own.</summary>
+    public int LandingSeconds { get; set; } = 45;
 }
 
 /// <summary>Replaces ${NAME} with the environment variable NAME. A missing variable is an error, never an empty string.</summary>

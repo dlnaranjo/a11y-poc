@@ -82,21 +82,81 @@ internal static class BrowserLocator
     }
 }
 
-/// <summary>A browser started with a clean temporary profile and a local debugging port. It is closed and its profile deleted on dispose.</summary>
+/// <summary>
+/// A browser started with a local debugging port. By default its profile is clean and temporary, and it is deleted on dispose. With a saved
+/// session (<see cref="BrowserSpec.ProfileDir"/>) the profile is the operator's folder, which keeps the cookies and the local storage of a sign-in
+/// made by hand, and it is never deleted.
+/// </summary>
 internal sealed class BrowserProcess : IAsyncDisposable
 {
     private readonly Process _process;
     private readonly string _profile;
+    private readonly bool _ownsProfile;
     private readonly IDisposable? _job;
     private readonly IDisposable? _desktop;
 
-    private BrowserProcess(Process process, string profile, Uri webSocket, IDisposable? job, IDisposable? desktop)
+    private BrowserProcess(Process process, string profile, bool ownsProfile, Uri webSocket, IDisposable? job, IDisposable? desktop)
     {
         _process = process;
         _profile = profile;
+        _ownsProfile = ownsProfile;
         WebSocket = webSocket;
         _job = job;
         _desktop = desktop;
+    }
+
+    /// <summary>
+    /// True when another browser has this profile folder open right now (for example the window where the session was signed in, still open).
+    /// Two browsers cannot share a profile: the second one would hand its page to the first and exit. Only Windows can tell, through the lock
+    /// file Chrome and Edge hold while they run; elsewhere this is always false.
+    /// </summary>
+    internal static bool ProfileInUse(string profile)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        var lockFile = Path.Combine(profile, "lockfile");
+        if (!File.Exists(lockFile))
+        {
+            return false;
+        }
+
+        try
+        {
+            // The browser holds the file for writing and lets others only read it, so opening it for writing fails while it runs.
+            using var stream = new FileStream(lockFile, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private static void PrepareSavedProfile(string profile)
+    {
+        Directory.CreateDirectory(profile);
+        if (ProfileInUse(profile))
+        {
+            throw new UserFacingException(
+                "The saved session is open in another browser window right now. Close that window and try again.");
+        }
+
+        // A browser that was killed leaves the file with the port of its last run, and the next start would read it instead of waiting for its own.
+        try
+        {
+            File.Delete(Path.Combine(profile, "DevToolsActivePort"));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new UserFacingException("The saved session folder is locked by another program. Close it and try again.");
+        }
     }
 
     /// <summary>True when the browser runs on a desktop of its own, so its windows are never on the desktop of the person who is working.</summary>
@@ -122,8 +182,18 @@ internal sealed class BrowserProcess : IAsyncDisposable
     public static async Task<BrowserProcess> LaunchAsync(BrowserSpec spec, CancellationToken cancellationToken)
     {
         var executable = BrowserLocator.Find(spec);
-        var profile = Path.Combine(Path.GetTempPath(), "a11y-poc-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(profile);
+        var saved = !string.IsNullOrWhiteSpace(spec.ProfileDir);
+        string profile;
+        if (saved)
+        {
+            profile = Path.GetFullPath(spec.ProfileDir!);
+            PrepareSavedProfile(profile);
+        }
+        else
+        {
+            profile = Path.Combine(Path.GetTempPath(), "a11y-poc-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(profile);
+        }
 
         var arguments = new List<string>();
         if (spec.Headless)
@@ -183,21 +253,29 @@ internal sealed class BrowserProcess : IAsyncDisposable
         {
             job?.Dispose();
             desktop?.Dispose();
-            TryDelete(profile);
+            if (!saved)
+            {
+                TryDelete(profile);
+            }
+
             throw;
         }
 
         try
         {
             var webSocket = await WaitForEndpointAsync(profile, process, cancellationToken);
-            return new BrowserProcess(process, profile, webSocket, job, desktop);
+            return new BrowserProcess(process, profile, !saved, webSocket, job, desktop);
         }
         catch
         {
             Kill(process);
             job?.Dispose();
             desktop?.Dispose();
-            TryDelete(profile);
+            if (!saved)
+            {
+                TryDelete(profile);
+            }
+
             throw;
         }
     }
@@ -242,12 +320,30 @@ internal sealed class BrowserProcess : IAsyncDisposable
     /// <summary>The browser is closed through the protocol before this runs; this only makes sure nothing is left behind.</summary>
     public async ValueTask DisposeAsync()
     {
+        if (!_ownsProfile)
+        {
+            // A saved session lives in the profile: the browser needs a moment to write its cookies and storage when it closes by itself
+            // (it was asked to through the protocol), and killing it in the middle could lose a sign-in that was just renewed.
+            try
+            {
+                using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                await _process.WaitForExitAsync(patience.Token);
+            }
+            catch (Exception error) when (error is OperationCanceledException or InvalidOperationException)
+            {
+            }
+        }
+
         Kill(_process);
         // Closing the job kills every other process the browser started, so none is left behind.
         _job?.Dispose();
         await Task.Delay(500);
         _desktop?.Dispose();
-        TryDelete(_profile);
+        if (_ownsProfile)
+        {
+            TryDelete(_profile);
+        }
+
         _process.Dispose();
     }
 

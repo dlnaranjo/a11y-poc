@@ -624,7 +624,7 @@ internal sealed class TestSite : IAsyncDisposable
     private readonly object _lock = new();
     private readonly List<(string Path, string UserAgent)> _requests = new();
 
-    public sealed record Reply(int Status, string ContentType, string Body, string? Location = null);
+    public sealed record Reply(int Status, string ContentType, string Body, string? Location = null, string? SetCookie = null);
 
     private TestSite(int port, bool alsoLocalhost)
     {
@@ -644,6 +644,9 @@ internal sealed class TestSite : IAsyncDisposable
     public string Origin => $"http://127.0.0.1:{Port}";
 
     public Dictionary<string, Reply> Routes { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Asked first, with the request (host, path and cookies). Answers null to leave the request to <see cref="Routes"/>.</summary>
+    public Func<HttpListenerRequest, Reply?>? Handler { get; set; }
 
     public IReadOnlyList<(string Path, string UserAgent)> Requests
     {
@@ -692,13 +695,23 @@ internal sealed class TestSite : IAsyncDisposable
                 _requests.Add((path, context.Request.UserAgent ?? ""));
             }
 
-            Routes.TryGetValue(path, out var reply);
+            var reply = Handler?.Invoke(context.Request);
+            if (reply is null)
+            {
+                Routes.TryGetValue(path, out reply);
+            }
+
             reply ??= new Reply(404, "text/plain", "not found");
             context.Response.StatusCode = reply.Status;
             context.Response.ContentType = reply.ContentType;
             if (reply.Location is not null)
             {
                 context.Response.RedirectLocation = reply.Location;
+            }
+
+            if (reply.SetCookie is not null)
+            {
+                context.Response.Headers.Add("Set-Cookie", reply.SetCookie);
             }
 
             var bytes = Encoding.UTF8.GetBytes(reply.Body);

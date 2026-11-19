@@ -24,6 +24,14 @@ if (-not $env:A11Y_API_KEY) {
     Write-Host "The API key for this run is: $($env:A11Y_API_KEY)"
 }
 
+# Saved sessions (see scripts/sign-in.ps1): the folder where they are kept, and the hosts they must never be used on.
+if (-not $env:A11Y_PROFILES_DIR) {
+    $env:A11Y_PROFILES_DIR = Join-Path $env:LOCALAPPDATA 'a11y-poc' 'profiles'
+}
+if (-not $env:A11Y_BLOCKED_HOSTS) {
+    $env:A11Y_BLOCKED_HOSTS = 'app.ntsprint.com,api.app.ntsprint.com'
+}
+
 $env:ASPNETCORE_URLS = "http://127.0.0.1:$Port"
 $address = "http://127.0.0.1:$Port/"
 Write-Host "The web interface is at $address"

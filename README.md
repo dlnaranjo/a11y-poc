@@ -97,13 +97,37 @@ Each page of the result says how many links it is from a listed page (`depth`) a
 
 What the crawl does not do: it does not sign in, fill forms or click buttons (use steps on a listed page for that), it does not read `sitemap.xml`, and it only finds links that are in the page after it loads, not pages that exist but are not linked.
 
+## Pages that need a sign-in (saved sessions)
+
+Some pages only exist for a signed-in person. The scanner never types a password and never handles a code from a phone: you sign in once, by hand, and the scanner reuses that sign-in. This works with any sign-in, Microsoft included, because the scanner never sees how you signed in, only the browser profile that results.
+
+1. Run the script. It opens a normal, visible Chrome window with a profile folder of its own on the address you give:
+
+   ```powershell
+   ./scripts/sign-in.ps1 -Name timelu-dev -Url https://timelu.azurewebsites.net -Note "Timelu DEV"
+   ```
+
+   Sign in as you always do (for Microsoft, answer Yes to "Stay signed in?"), check that you see the application, and close all the Chrome windows of that profile. Closing is what saves the sign-in. The script then writes `profile.json` next to the profile with the hosts the session may be used on (by default the host of the address).
+2. Start the service. `scripts/start.ps1` reads the same folder (`A11Y_PROFILES_DIR`, default `%LOCALAPPDATA%\a11y-poc\profiles`). The new scan form then offers a "Saved session" choice, and `GET /api/profiles` lists the sessions. In a request, `"profile": "timelu-dev"` selects one.
+3. When a scan says the saved session is not signed in, run the script again: the application or Microsoft ended the session (a single page application usually renews its tokens for about a day without you, and the sign-in site keeps you signed in for longer when you answered Yes to "Stay signed in?").
+
+A scan with a saved session is read-only on purpose, because it acts with the identity of a real person on a real application:
+
+- It opens only the pages you list, once each, with a pause of at least two seconds between them (`ProfileDelayMs`). It does not follow links, and at most 10 pages per scan (`MaxProfilePages`).
+- It never clicks or types: the only steps allowed are `waitFor`. Use one to wait for something that is on the page only when you are signed in, for example `[{"action":"waitFor","selector":"nav"}]`. If it never appears the page fails, instead of reporting the application's own sign-in screen as a scanned page.
+- Every page must be on a host of the profile, over https. A page that ends on another host, such as the Microsoft sign-in page, is reported as "not signed in" and is not scanned. Hosts in `A11Y_BLOCKED_HOSTS` are refused whatever `profile.json` says: set it to production, so a saved session can never reach it (`start.ps1` and `sign-in.ps1` default to the NTSprint production hosts).
+- The text of the pages is left out of what is kept. The report and `scan.json` keep which element failed, which rule and which criterion, but the HTML snippet of each element has no text between tags and no attribute value except small harmless ones (`role`, `type`, `tabindex`, `aria-expanded` and the like), and what the engine quotes in its messages is removed. A signed-in page can show names and amounts, and the reports can be opened by everyone who has the key.
+- The folder holds cookies that are as good as a password. It lives outside the repository and outside `A11Y_DATA_DIR`, no endpoint gives it, and the person who runs the service decides which sessions exist. Anyone who has the API key can make the service scan the pages of a session, so protect the key as you would the account, and do not leave a tunnel to the service open while a session exists that you do not want others to use. Delete the folder to forget a session.
+- Only one browser can use a profile at a time. If the sign-in window is still open, the scan fails with a message that says so.
+
 ## The API
 
 Everything the interface does goes through the API, so it can be used from scripts too. Send the key in the `X-Api-Key` header.
 
 | Endpoint | What it does |
 | --- | --- |
-| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `target`, `tags`, `rateCard`, `maxInstancesPerFinding`, `crawl` (see `samples/w3c-bad.request.json`, "WCAG version and level" and "Finding more pages"). Answers 202 with the id; 429 when the queue is full |
+| `POST /api/scans` | Asks for a scan. Body: `name`, `pages[]` (with optional `steps`), optional `target`, `tags`, `rateCard`, `maxInstancesPerFinding`, `crawl`, `profile` (see `samples/w3c-bad.request.json`, "WCAG version and level", "Finding more pages" and "Pages that need a sign-in"). Answers 202 with the id; 429 when the queue is full |
+| `GET /api/profiles` | The saved sessions a scan may use: name, hosts, note and when it was signed in. Never a folder or a cookie |
 | `GET /api/guide` | The manual test guide for a target: `?version=2.2&level=AA` (the default). Each criterion with how to test it and how much of it the engine decides |
 | `GET /api/scans` | The newest scans first |
 | `GET /api/scans/{id}` | Status (`queued`, `running`, `completed`, `failed`) and, when done, a summary with the estimate |

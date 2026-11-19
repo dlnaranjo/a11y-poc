@@ -196,6 +196,12 @@ public sealed class ScanWorker : BackgroundService
             job.Error = stoppingToken.IsCancellationRequested ? "The service was stopped before the scan finished." : "The scan took too long and was stopped.";
             job.Status = ScanStatus.Failed;
         }
+        catch (UserFacingException error)
+        {
+            // Said by the scanner in words meant for the person who asked (for example that the saved session is open in another window).
+            job.Error = error.Message;
+            job.Status = ScanStatus.Failed;
+        }
         catch (Exception error)
         {
             // The details go to the log of the operator; the client only gets a generic message (paths and internals stay private).

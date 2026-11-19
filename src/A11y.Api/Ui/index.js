@@ -30,6 +30,7 @@
       addPageRow(false);
     }
 
+    await loadProfiles();
     await loadRecent();
     if (focusHeading) {
       document.getElementById('new-title').focus();
@@ -67,6 +68,64 @@
     fail(result.status === 429 ? 'Too many wrong keys. Wait a minute and try again.' : 'That key was not accepted.');
   });
 
+  // ---- saved sessions ----
+
+  const sessionBox = document.getElementById('session-box');
+  const sessionSelect = document.getElementById('session');
+  const sessionDetail = document.getElementById('session-detail');
+  const crawlBox = document.getElementById('crawl');
+  const crawlFieldset = document.getElementById('crawl-box');
+  const profileHosts = {};
+  const STEPS_HINT = 'A list of actions: click, fill, press or waitFor, each with a CSS selector. Example: [{"action":"fill","selector":"#q","value":"shoes"},{"action":"click","selector":"#go"}]';
+  const STEPS_HINT_SESSION = 'With a saved session only waitFor is allowed, to wait for something that is on the page only when you are signed in. Example: [{"action":"waitFor","selector":"nav"}]';
+  const URL_HINT = 'Starts with https:// or http://. Only public addresses can be scanned.';
+
+  function usingSession() {
+    return sessionSelect.value !== '';
+  }
+
+  function urlHint() {
+    return usingSession()
+      ? 'Starts with https://. It must be on one of these hosts: ' + (profileHosts[sessionSelect.value] || []).join(', ') + '.'
+      : URL_HINT;
+  }
+
+  function stepsHint() {
+    return usingSession() ? STEPS_HINT_SESSION : STEPS_HINT;
+  }
+
+  async function loadProfiles() {
+    const result = await A.api('/api/profiles');
+    const profiles = result.ok && Array.isArray(result.data) ? result.data : [];
+    profiles.forEach(function (profile) {
+      profileHosts[profile.name] = profile.hosts || [];
+      if (!sessionSelect.querySelector('option[value="' + profile.name + '"]')) {
+        sessionSelect.appendChild(h('option', { value: profile.name, text: profile.name + ' (' + (profile.hosts || []).join(', ') + ')' }));
+      }
+    });
+
+    sessionBox.hidden = profiles.length === 0;
+  }
+
+  sessionSelect.addEventListener('change', function () {
+    const chosen = usingSession();
+    crawlFieldset.hidden = chosen;
+    if (chosen) {
+      crawlBox.checked = false;
+      document.getElementById('crawl-options').hidden = true;
+    }
+
+    sessionDetail.hidden = !chosen;
+    sessionDetail.textContent = chosen
+      ? 'Only the pages you list are opened, once each, with a pause between them, on these hosts: ' + (profileHosts[sessionSelect.value] || []).join(', ') + '. Following links is turned off.'
+      : '';
+    document.querySelectorAll('[id^="page-url-hint-"]').forEach(function (hint) { hint.textContent = urlHint(); });
+    document.querySelectorAll('[id^="page-steps-hint-"]').forEach(function (hint) { hint.textContent = stepsHint(); });
+    A.announce(chosen
+      ? 'Saved session chosen. Following links is turned off and only the pages you list are scanned.'
+      : 'No saved session. The scan is made as a visitor who is not signed in.');
+  });
+
   // ---- the pages of a new scan ----
 
   function addPageRow(moveFocus) {
@@ -79,14 +138,13 @@
         h('input', { id: 'page-name-' + n, type: 'text', maxlength: 100, autocomplete: 'off' })),
       h('div', { class: 'field' },
         h('label', { for: 'page-url-' + n }, 'Address (URL) ', h('span', { class: 'required', text: '(required)' })),
-        h('p', { id: 'page-url-hint-' + n, class: 'hint', text: 'Starts with https:// or http://. Only public addresses can be scanned.' }),
+        h('p', { id: 'page-url-hint-' + n, class: 'hint', text: urlHint() }),
         h('input', { id: 'page-url-' + n, type: 'url', autocomplete: 'off', 'aria-describedby': 'page-url-hint-' + n })),
       h('details', null,
         h('summary', { text: 'Steps to run before the scan (optional)' }),
         h('div', { class: 'field' },
           h('label', { for: 'page-steps-' + n, text: 'Steps as JSON' }),
-          h('p', { id: 'page-steps-hint-' + n, class: 'hint',
-            text: 'A list of actions: click, fill, press or waitFor, each with a CSS selector. Example: [{"action":"fill","selector":"#q","value":"shoes"},{"action":"click","selector":"#go"}]' }),
+          h('p', { id: 'page-steps-hint-' + n, class: 'hint', text: stepsHint() }),
           h('textarea', { id: 'page-steps-' + n, rows: 4, spellcheck: 'false', 'aria-describedby': 'page-steps-hint-' + n }))),
       h('button', { type: 'button', class: 'remove', onclick: function () { removePageRow(row); } }, 'Remove page'));
 
@@ -123,7 +181,6 @@
 
   // ---- following links ----
 
-  const crawlBox = document.getElementById('crawl');
   const crawlOptions = document.getElementById('crawl-options');
 
   crawlBox.addEventListener('change', function () {
@@ -169,7 +226,7 @@
     }
 
     let crawl = null;
-    if (crawlBox.checked) {
+    if (crawlBox.checked && !usingSession()) {
       const maxPages = Number(value('crawl-max-pages'));
       if (value('crawl-max-pages') === '' || !Number.isInteger(maxPages) || maxPages < rows.length || maxPages > 30) {
         problems.push({
@@ -205,6 +262,9 @@
     };
     if (crawl) {
       request.crawl = crawl;
+    }
+    if (usingSession()) {
+      request.profile = sessionSelect.value;
     }
     request.target = { version: value('wcag-version'), level: value('wcag-level') };
     if (document.getElementById('best-practice').checked) {
