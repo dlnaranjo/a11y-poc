@@ -111,7 +111,7 @@ Some pages only exist for a signed-in person. The scanner never types a password
 2. Start the service. `scripts/start.ps1` reads the same folder (`A11Y_PROFILES_DIR`, default `%LOCALAPPDATA%\a11y-poc\profiles`). The new scan form then offers a "Saved session" choice, and `GET /api/profiles` lists the sessions. In a request, `"profile": "timelu-dev"` selects one.
 3. When a scan says the saved session is not signed in, run the script again: the application or Microsoft ended the session (a single page application usually renews its tokens for about a day without you, and the sign-in site keeps you signed in for longer when you answered Yes to "Stay signed in?").
 
-A scan with a saved session is read-only on purpose, because it acts with the identity of a real person on a real application:
+A scan with a saved session is careful on purpose, because it acts with the identity of a real person on a real application. The scanner itself changes nothing (it never clicks or types), but the application may do things of its own when a page loads, and every listed page is a full page load (see the last point):
 
 - It opens only the pages you list, once each, with a pause of at least two seconds between them (`ProfileDelayMs`). It does not follow links, and at most 10 pages per scan (`MaxProfilePages`).
 - It never clicks or types: the only steps allowed are `waitFor`. Use one to wait for something that is on the page only when you are signed in, for example `[{"action":"waitFor","selector":"nav"}]`. If it never appears the page fails, instead of reporting the application's own sign-in screen as a scanned page.
@@ -119,6 +119,7 @@ A scan with a saved session is read-only on purpose, because it acts with the id
 - The text of the pages is left out of what is kept. The report and `scan.json` keep which element failed, which rule and which criterion, but the HTML snippet of each element has no text between tags and no attribute value except small harmless ones (`role`, `type`, `tabindex`, `aria-expanded` and the like), and what the engine quotes in its messages is removed. A signed-in page can show names and amounts, and the reports can be opened by everyone who has the key.
 - The folder holds cookies that are as good as a password. It lives outside the repository and outside `A11Y_DATA_DIR`, no endpoint gives it, and the person who runs the service decides which sessions exist. Anyone who has the API key can make the service scan the pages of a session, so protect the key as you would the account, and do not leave a tunnel to the service open while a session exists that you do not want others to use. Delete the folder to forget a session.
 - Only one browser can use a profile at a time. If the sign-in window is still open, the scan fails with a message that says so.
+- Know what the application does when a page loads, and tell its owners before scanning production. Many applications sign the person in again on every full page load, and some answer by ending the person's other sessions or by recording a login event that other people can see. Read the sign-in code of the application first; one page listed is one load. Scan as few pages as the question needs, and prefer a test account or a test environment.
 
 ## The API
 

@@ -34,7 +34,7 @@ public sealed class ScanRequest
 
     /// <summary>
     /// The name of a saved session (see GET /api/profiles): the scan runs with the sign-in the operator made by hand, so it can see pages that
-    /// need an account. Such a scan is read-only on purpose: only the pages listed, no crawl, no clicks or typing, only on the hosts of the profile,
+    /// need an account. Such a scan is limited on purpose (the scanner changes nothing, but the application may react to every page load): only the pages listed, no crawl, no clicks or typing, only on the hosts of the profile,
     /// and the text of the pages is taken out of the report.
     /// </summary>
     public string? Profile { get; set; }
