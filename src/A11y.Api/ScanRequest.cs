@@ -210,6 +210,7 @@ public sealed class ScanRequest
                 Channel = options.BrowserChannel,
                 ExecutablePath = options.BrowserExecutablePath,
                 Headless = true,
+                HiddenDesktop = options.HiddenDesktop,
                 TimeoutMs = options.PageTimeoutMs,
                 UserAgentSuffix = options.UserAgentSuffix,
             },

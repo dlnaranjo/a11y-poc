@@ -21,6 +21,12 @@ public sealed class ApiOptions
 
     public string? BrowserExecutablePath { get; set; }
 
+    /// <summary>
+    /// Windows only. Run the scanner browser on a desktop of its own so its windows never reach the desktop of the person using the machine (they are
+    /// not in Alt+Tab and a screen reader does not follow them). On by default; set A11Y_HIDDEN_DESKTOP=false only to watch the browser work.
+    /// </summary>
+    public bool HiddenDesktop { get; set; } = true;
+
     public int MaxPages { get; set; } = 20;
 
     /// <summary>Most pages a scan may have when it follows links. The pages the client listed count in it.</summary>
@@ -58,6 +64,7 @@ public sealed class ApiOptions
             AllowPrivateNetworks = string.Equals(Environment.GetEnvironmentVariable("A11Y_ALLOW_PRIVATE_NETWORKS"), "true", StringComparison.OrdinalIgnoreCase),
             BrowserChannel = Environment.GetEnvironmentVariable("A11Y_BROWSER_CHANNEL") ?? "",
             BrowserExecutablePath = Environment.GetEnvironmentVariable("A11Y_BROWSER_PATH"),
+            HiddenDesktop = !string.Equals(Environment.GetEnvironmentVariable("A11Y_HIDDEN_DESKTOP"), "false", StringComparison.OrdinalIgnoreCase),
         };
 
         if (Environment.GetEnvironmentVariable("A11Y_USER_AGENT_SUFFIX") is { Length: > 0 } suffix)

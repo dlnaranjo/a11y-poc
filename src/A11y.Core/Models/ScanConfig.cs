@@ -179,6 +179,13 @@ public sealed class BrowserSpec
 
     public bool Headless { get; set; } = true;
 
+    /// <summary>
+    /// Windows only. Start the browser on a desktop of its own that nobody is looking at, so its windows are not in Alt+Tab or the taskbar and a
+    /// screen reader never has to follow them. On by default: a scanner opens and closes many windows and that can freeze a screen reader. Turn it off
+    /// only to watch the browser work. Ignored on other systems and when Windows does not allow the desktop to be created.
+    /// </summary>
+    public bool HiddenDesktop { get; set; } = true;
+
     public int TimeoutMs { get; set; } = 30000;
 
     /// <summary>Pause after the page and the steps finish, before scanning, for late rendering.</summary>

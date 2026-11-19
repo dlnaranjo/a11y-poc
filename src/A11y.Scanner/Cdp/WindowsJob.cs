@@ -62,8 +62,9 @@ internal sealed class WindowsJob : IDisposable
     /// <summary>
     /// Starts the program inside the job. It starts suspended and is put in the job before it runs a single instruction, so that nothing
     /// it starts later can escape. If it cannot be put in the job it is stopped and an error is raised: it never runs outside.
+    /// When a desktop is given (the full name of a <see cref="HiddenDesktop"/>), the program and everything it starts open their windows there.
     /// </summary>
-    public Process Start(string executable, IReadOnlyList<string> arguments)
+    public Process Start(string executable, IReadOnlyList<string> arguments, string? desktop = null)
     {
         var command = new StringBuilder(Quote(executable));
         foreach (var argument in arguments)
@@ -71,7 +72,7 @@ internal sealed class WindowsJob : IDisposable
             command.Append(' ').Append(Quote(argument));
         }
 
-        var startup = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>() };
+        var startup = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = desktop };
         if (!CreateProcessW(null, command, IntPtr.Zero, IntPtr.Zero, false, CreateSuspended | CreateNoWindow, IntPtr.Zero, null, ref startup, out var info))
         {
             throw new InvalidOperationException($"The browser could not be started (error {Marshal.GetLastWin32Error()}).");

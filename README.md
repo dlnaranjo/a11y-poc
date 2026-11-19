@@ -128,7 +128,8 @@ Scans run one at a time, in the order asked. Results are written under `A11Y_DAT
 A service that opens addresses on request is a way to reach machines the client cannot reach, so it is deliberately strict:
 
 - Only `http` and `https` to public addresses. Loopback, private, link-local (including the cloud metadata address), shared and reserved ranges are refused, in any spelling, as are addresses with a user name or password. `A11Y_ALLOW_PRIVATE_NETWORKS=true` lifts this on purpose, for tests or your own internal sites.
-- A request cannot choose the browser: the browser, its path, headless mode and the timeouts belong to the operator (`A11Y_BROWSER_CHANNEL`, `A11Y_BROWSER_PATH`).
+- A request cannot choose the browser: the browser, its path, headless mode and the timeouts belong to the operator (`A11Y_BROWSER_CHANNEL`, `A11Y_BROWSER_PATH`). With no channel named, Chrome is preferred over Edge.
+- On Windows the scanner browser runs on a desktop of its own and inside a job (`A11Y_HIDDEN_DESKTOP=false` turns the desktop off, only to watch the browser work). Its windows are then never on the desktop of the person using the machine: not in Alt+Tab, not in the taskbar, and a screen reader such as JAWS does not follow them. The job closes every browser process when the scan ends.
 - `${NAME}` in a step can only read variables that start with `A11Y_STEP_`. Otherwise a client could type the API key into a page it controls.
 - Limits: 20 pages per scan, 20 steps per page, 1 MB per request, 50 scans waiting, 10 minutes per scan. The key is compared in constant time. The request, which may hold step values, is never written to disk, and a failed scan gives a generic error; the details go to the log.
 - Changes made through the session cookie need a header that another site cannot add, which closes cross-site request forgery. The pages are served with a strict content security policy and cannot be framed.

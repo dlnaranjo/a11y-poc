@@ -71,7 +71,12 @@ internal static class BrowserLocator
             candidates.AddRange(names.SelectMany(name => path.Select(folder => Path.Combine(folder, name))));
         }
 
-        return candidates.FirstOrDefault(File.Exists)
+        // Automatic choice (no channel named): Chrome before Edge. Edge can hand the titles of its tabs to the Windows Alt+Tab list, and a scanner opens
+        // and closes many pages, so it is the browser more likely to leave entries there. Naming a channel still picks exactly that browser.
+        var ordered = channel == ""
+            ? candidates.OrderBy(path => Path.GetFileName(path).Contains("edge", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            : candidates.AsEnumerable();
+        return ordered.FirstOrDefault(File.Exists)
                ?? throw new InvalidOperationException(
                    "No supported browser was found. Install Microsoft Edge or Google Chrome, or set browser.executablePath in the config.");
     }
@@ -83,14 +88,23 @@ internal sealed class BrowserProcess : IAsyncDisposable
     private readonly Process _process;
     private readonly string _profile;
     private readonly IDisposable? _job;
+    private readonly IDisposable? _desktop;
 
-    private BrowserProcess(Process process, string profile, Uri webSocket, IDisposable? job)
+    private BrowserProcess(Process process, string profile, Uri webSocket, IDisposable? job, IDisposable? desktop)
     {
         _process = process;
         _profile = profile;
         WebSocket = webSocket;
         _job = job;
+        _desktop = desktop;
     }
+
+    /// <summary>True when the browser runs on a desktop of its own, so its windows are never on the desktop of the person who is working.</summary>
+    public bool OnHiddenDesktop => _desktop != null;
+
+    /// <summary>The ids of the processes of this browser that own a window on its own desktop, visible or not. For diagnosis and tests.</summary>
+    public IReadOnlyList<int> WindowOwnerIds =>
+        OperatingSystem.IsWindows() && _desktop is HiddenDesktop desktop ? desktop.WindowOwnerIds() : Array.Empty<int>();
 
     /// <summary>The address of the browser-wide DevTools endpoint, local to this machine.</summary>
     public Uri WebSocket { get; }
@@ -131,6 +145,7 @@ internal sealed class BrowserProcess : IAsyncDisposable
 
         Process process;
         IDisposable? job = null;
+        IDisposable? desktop = null;
         try
         {
             if (OperatingSystem.IsWindows())
@@ -138,7 +153,10 @@ internal sealed class BrowserProcess : IAsyncDisposable
                 // Every process of the browser goes in a job that Windows closes for us, so none is ever left running after the scan.
                 var windows = WindowsJob.Create();
                 job = windows;
-                process = windows.Start(executable, arguments);
+                // And on a desktop of its own, so the windows of the scan never reach the desktop of the person who is working.
+                var hidden = spec.HiddenDesktop ? HiddenDesktop.TryCreate() : null;
+                desktop = hidden;
+                process = windows.Start(executable, arguments, hidden?.FullName);
             }
             else
             {
@@ -164,6 +182,7 @@ internal sealed class BrowserProcess : IAsyncDisposable
         catch
         {
             job?.Dispose();
+            desktop?.Dispose();
             TryDelete(profile);
             throw;
         }
@@ -171,12 +190,13 @@ internal sealed class BrowserProcess : IAsyncDisposable
         try
         {
             var webSocket = await WaitForEndpointAsync(profile, process, cancellationToken);
-            return new BrowserProcess(process, profile, webSocket, job);
+            return new BrowserProcess(process, profile, webSocket, job, desktop);
         }
         catch
         {
             Kill(process);
             job?.Dispose();
+            desktop?.Dispose();
             TryDelete(profile);
             throw;
         }
@@ -226,6 +246,7 @@ internal sealed class BrowserProcess : IAsyncDisposable
         // Closing the job kills every other process the browser started, so none is left behind.
         _job?.Dispose();
         await Task.Delay(500);
+        _desktop?.Dispose();
         TryDelete(_profile);
         _process.Dispose();
     }
