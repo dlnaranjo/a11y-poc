@@ -53,12 +53,14 @@
       input.focus();
     }
 
-    if (!input.value) {
+    // A key copied from a chat often comes with a space or a line break at the end.
+    const typedKey = input.value.trim();
+    if (!typedKey) {
       fail('Enter the API key.');
       return;
     }
 
-    const result = await A.api('/api/session', { method: 'POST', body: { key: input.value } });
+    const result = await A.api('/api/session', { method: 'POST', body: { key: typedKey } });
     if (result.ok) {
       input.value = '';
       await showApp(true);

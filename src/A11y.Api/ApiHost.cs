@@ -141,7 +141,8 @@ public static class ApiHost
                 return Problem(StatusCodes.Status400BadRequest, "The body is not valid JSON.");
             }
 
-            if (body?.Key is null || !KeyMatches(body.Key))
+            // A key copied from a chat often comes with a space or a line break at the end.
+            if (body?.Key is null || !KeyMatches(body.Key.Trim()))
             {
                 throttle.RecordFailure(client);
                 await Task.Delay(300, cancellationToken);

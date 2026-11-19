@@ -646,3 +646,36 @@ public class SavedSessionUiTests
         Assert.Equal("true", await ui.EvalAsync("String(document.getElementById('scan-note').hidden)"));
     }
 }
+
+/// <summary>A key pasted from a chat often has a space or a line break around it; that must not lock a person out.</summary>
+public class SignInKeyTests
+{
+    private static async Task<HttpStatusCode> SignInAsync(ApiFixture api, string key)
+    {
+        using var client = new HttpClient { BaseAddress = api.Client.BaseAddress };
+        client.DefaultRequestHeaders.Add("X-A11y-Client", "ui");
+        return (await client.PostAsync("/api/session", ApiFixture.Json(new { key }))).StatusCode;
+    }
+
+    [Theory]
+    [InlineData(" {0}")]
+    [InlineData("{0} ")]
+    [InlineData("\t{0}\r\n")]
+    public async Task A_key_with_spaces_or_a_line_break_around_it_is_accepted(string pattern)
+    {
+        await using var api = await ApiFixture.StartAsync();
+
+        Assert.Equal(HttpStatusCode.OK, await SignInAsync(api, string.Format(pattern, ApiFixture.Key)));
+    }
+
+    [Fact]
+    public async Task A_wrong_key_is_still_refused_with_or_without_spaces_and_a_space_inside_the_key_is_wrong()
+    {
+        await using var api = await ApiFixture.StartAsync();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(api, "nope"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(api, " nope "));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(api, ApiFixture.Key.Insert(5, " ")));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SignInAsync(api, "   "));
+    }
+}
